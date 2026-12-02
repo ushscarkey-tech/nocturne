@@ -194,7 +194,7 @@ export function Cabin({
       {/* Top right corner: sound and the way out, out of the way of the keys. */}
       <div className={`absolute right-3 top-[max(0.5rem,env(safe-area-inset-top))] flex items-center gap-1 transition-opacity duration-700 ${chrome}`}>
         <SoundControl carriage={journey.selectedCarriage} />
-        <Link href="/" className="grid size-11 place-items-center rounded-[3px] border border-[#3b3f3c] bg-[#0e1216]/90 text-mist hover:text-paper" aria-label={t("common.back")}>
+        <Link href="/tonight" className="grid size-11 place-items-center rounded-[3px] border border-[#3b3f3c] bg-[#0e1216]/90 text-mist hover:text-paper" aria-label={t("common.back")}>
           <Icon name="close" size={16} />
         </Link>
       </div>

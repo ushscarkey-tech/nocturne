@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  */
 export function MainFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/") {
+  if (pathname.startsWith("/tonight")) {
     return <main className="relative h-dvh w-full overflow-hidden">{children}</main>;
   }
   return (

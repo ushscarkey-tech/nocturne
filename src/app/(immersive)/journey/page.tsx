@@ -259,7 +259,7 @@ function NoService() {
           {t("journey.serviceTime")}
         </ButtonLink>
       </div>
-      <Link href="/" className="py-2 text-sm text-mist hover:text-paper">
+      <Link href="/tonight" className="py-2 text-sm text-mist hover:text-paper">
         {t("common.back")}
       </Link>
     </div>

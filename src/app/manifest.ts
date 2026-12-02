@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Nocturne",
     short_name: "Nocturne",
     description: "A planner that doesn't break when your plan does.",
-    start_url: `${BASE}/`,
+    start_url: `${BASE}/tonight/`,
     scope: `${BASE}/`,
     display: "standalone",
     background_color: "#04060a",

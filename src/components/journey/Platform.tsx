@@ -45,7 +45,7 @@ function TopBar({ now, journey }: { now: Date; journey: Journey }) {
       </span>
       <div className="flex items-center gap-1">
         <SoundControl carriage={journey.selectedCarriage} />
-        <Link href="/" className="rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
+        <Link href="/tonight" className="rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
           <Icon name="close" size={18} />
         </Link>
       </div>

@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n";
 type TabKey = "shell.tonight" | "shell.tasks" | "shell.lines" | "shell.archive";
 
 const STOPS: { href: string; key: TabKey; match: (p: string) => boolean }[] = [
-  { href: "/", key: "shell.tonight", match: (p) => p === "/" || p.startsWith("/route") || p.startsWith("/service") },
+  { href: "/tonight", key: "shell.tonight", match: (p) => p.startsWith("/tonight") || p.startsWith("/route") || p.startsWith("/service") },
   { href: "/tasks", key: "shell.tasks", match: (p) => p.startsWith("/tasks") },
   { href: "/lines", key: "shell.lines", match: (p) => p.startsWith("/lines") },
   { href: "/archive", key: "shell.archive", match: (p) => p.startsWith("/archive") },
@@ -104,7 +104,7 @@ function RailNav({ current, onSettings }: { current: number; onSettings: boolean
   return (
     <nav aria-label={t("shell.primaryNav")} className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col px-9 pb-9 pt-10 lg:flex">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-night-950/90 via-night-900/55 to-transparent" aria-hidden />
-      <Link href="/" className="font-mono text-[0.6875rem] tracking-[0.4em] text-paper-dim transition-colors hover:text-paper">
+      <Link href="/tonight" className="font-mono text-[0.6875rem] tracking-[0.4em] text-paper-dim transition-colors hover:text-paper">
         NOCTURNE
       </Link>
 

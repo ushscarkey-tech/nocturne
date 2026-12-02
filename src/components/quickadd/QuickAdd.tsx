@@ -32,7 +32,7 @@ export function QuickAddButton() {
   const show = useQuickAdd((s) => s.show);
   const pathname = usePathname();
   // The Tonight scene carries its own "+" in the top bar.
-  if (pathname === "/") return null;
+  if (pathname.startsWith("/tonight")) return null;
   return (
     <button
       type="button"

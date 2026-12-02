@@ -43,7 +43,7 @@ export default function ServicePage() {
   return (
     <div className="animate-fade">
       <Link
-        href="/"
+        href="/tonight"
         className="inline-flex items-center gap-1 text-sm text-mist hover:text-paper"
       >
         <Icon name="back" size={16} /> {t("shell.tonight")}

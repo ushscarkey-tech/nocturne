@@ -16,9 +16,9 @@ import { useI18n, type MessageKey } from "@/i18n";
 function nextPath(): string {
   try {
     const next = new URLSearchParams(window.location.search).get("next") ?? "";
-    return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    return next.startsWith("/") && !next.startsWith("//") ? next : "/tonight";
   } catch {
-    return "/";
+    return "/tonight";
   }
 }
 
@@ -82,7 +82,7 @@ export default function LoginPage() {
 
   function later() {
     enterDemo();
-    router.replace("/");
+    router.replace("/tonight");
   }
 
   return (

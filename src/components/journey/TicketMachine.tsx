@@ -174,7 +174,7 @@ export function TicketMachine({
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
       <header className={`flex animate-enter items-center justify-between transition-opacity duration-700 ${stage === "taken" ? "opacity-0" : ""}`}>
-        <Link href="/" className="-ml-2 rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("scene.leaveMachine")}>
+        <Link href="/tonight" className="-ml-2 rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("scene.leaveMachine")}>
           <Icon name="close" />
         </Link>
         <p className="font-mono text-[0.625rem] tracking-[0.3em] text-haze">{t("scene.machine").toUpperCase()} · N-{details.platform}</p>

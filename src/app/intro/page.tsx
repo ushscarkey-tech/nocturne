@@ -7,7 +7,6 @@ import { C } from "@/components/intro/kit";
 import { SLIDES } from "@/components/intro/slides";
 import { LOCALES, rememberLocale, useI18n } from "@/i18n";
 import { markIntroSeen } from "@/lib/intro";
-import { startPresentation } from "@/state/presenter";
 import { updateProfile } from "@/state/actions";
 import { useStore } from "@/state/store";
 
@@ -74,13 +73,7 @@ export default function IntroPage() {
   function start() {
     markIntroSeen();
     const d = useStore.getState().data;
-    router.push(d?.profile.onboardedAt ? "/" : "/welcome");
-  }
-
-  function demo() {
-    markIntroSeen();
-    startPresentation();
-    router.push("/");
+    router.push(d?.profile.onboardedAt ? "/tonight" : "/welcome");
   }
 
   function setLang(id: (typeof LOCALES)[number]["id"]) {
@@ -145,7 +138,7 @@ export default function IntroPage() {
                 visibility: Math.abs(i - index) > 1 ? "hidden" : "visible",
               }}
             >
-              {S ? <S active={active} /> : <End active={active} onStart={start} onDemo={demo} onRestart={() => go(0)} />}
+              {S ? <S active={active} /> : <End active={active} onStart={start} onRestart={() => go(0)} />}
             </section>
           );
         })}

@@ -2,13 +2,14 @@
 // Pages are fetched fresh when online (so a new version shows up at once)
 // and fall back to the last copy offline; hashed build files, fonts and
 // textures never change, so they come straight from the cache.
-const PAGES = "nocturne-pages-v1";
+const PAGES = "nocturne-pages-v2";
 const ASSETS = "nocturne-assets-v1";
 const SCOPE = new URL(self.registration.scope).pathname;
 const FOREVER = ["_next/static/", "fonts/", "textures/", "icons/"].map((p) => SCOPE + p);
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(PAGES).then((c) => c.add(SCOPE)).catch(() => {}));
+  // The app's own first page, so an installed Nocturne opens offline.
+  event.waitUntil(caches.open(PAGES).then((c) => c.addAll([SCOPE + "tonight/", SCOPE])).catch(() => {}));
   self.skipWaiting();
 });
 
@@ -47,7 +48,7 @@ self.addEventListener("fetch", (event) => {
         if (res.ok) cache.put(req, res.clone());
         return res;
       } catch (err) {
-        const hit = (await cache.match(req, { ignoreSearch: req.mode === "navigate" })) ?? (req.mode === "navigate" ? await cache.match(SCOPE) : undefined);
+        const hit = (await cache.match(req, { ignoreSearch: req.mode === "navigate" })) ?? (req.mode === "navigate" ? (await cache.match(SCOPE + "tonight/")) ?? (await cache.match(SCOPE)) : undefined);
         if (hit) return hit;
         throw err;
       }

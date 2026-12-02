@@ -17,7 +17,6 @@ import {
   requestNotifications,
 } from "@/lib/notify";
 import { loadSampleData, updateProfile } from "@/state/actions";
-import { startPresentation } from "@/state/presenter";
 import {
   MCP_URL,
   isCloudConfigured,
@@ -269,16 +268,6 @@ export default function SettingsPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                startPresentation();
-                router.push("/");
-              }}
-              className="ml-6 mt-6 min-h-11 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
-            >
-              {t("settings.presenterDemo")}
-            </button>
-            <button
-              type="button"
               onClick={() => useGlossary.getState().show()}
               className="ml-6 mt-6 min-h-11 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
             >
@@ -314,7 +303,7 @@ export default function SettingsPage() {
               setConfirm(null);
               if (which === "reset") await resetDemo();
               else await loadSampleData();
-              router.push("/");
+              router.push("/tonight");
             }}
           >
             {confirm === "reset"

@@ -46,13 +46,13 @@ export default function WelcomePage() {
 
   function finish() {
     finishOnboarding();
-    router.replace("/");
+    router.replace("/tonight");
   }
 
   async function withSamples() {
     await loadSampleData();
     finishOnboarding();
-    router.replace("/");
+    router.replace("/tonight");
   }
 
   return (
