@@ -26,6 +26,13 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.weekSummary": "駅はこれらの時間のみ動きます。",
   "service.whenYouCanStudy": "勉強できる時間",
   "service.windowLabel": "{day} {start}から{end}{paused}",
+  "service.date": "日付",
+  "service.from": "開始",
+  "service.until": "終了",
+  "service.problemMissing": "開始と終了の時刻を両方入力してください。",
+  "service.problemOrder": "終了は開始より後にしてください。",
+  "service.problemLate": "一晩の運行は4:00までに終える必要があります。",
+  "service.problemShort": "運行時間は最低{n}分必要です。",
 };
 
 export default service;

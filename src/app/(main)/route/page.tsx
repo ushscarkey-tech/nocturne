@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { journeyFor } from "@/core/journey";
-import { clock, serviceDate } from "@/core/time";
+import { clock, isHM, serviceDate } from "@/core/time";
 import type { FocusLevel } from "@/core/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { FocusPicker } from "@/components/ui/controls";
@@ -15,6 +15,7 @@ import { routeItems, routeSummary, type RouteItem } from "@/lib/route-view";
 import {
   doNow,
   moveSessionTo,
+  type MoveProblem,
   optimizeRoute,
   reorderRoute,
   resizeSession,
@@ -177,7 +178,21 @@ function StationSheet({
   const { t, fmt } = useI18n();
   const s = item.session;
   const [time, setTime] = useState(clock(s.plannedStart));
+  const [moveError, setMoveError] = useState<MoveProblem | null>(null);
   const editable = s.status === "planned";
+  const timeValid = isHM(time);
+  const moveMessage: Record<MoveProblem, string> = {
+    invalid: t("route.moveInvalid"),
+    past: t("route.movePast"),
+    outside: t("route.moveOutside"),
+    overlap: t("route.moveOverlap"),
+  };
+
+  function move() {
+    const problem = moveSessionTo(s.id, time);
+    if (problem) setMoveError(problem);
+    else onClose();
+  }
 
   const act =
     (fn: () => void, close = false) =>
@@ -190,7 +205,7 @@ function StationSheet({
     <Sheet
       open
       onClose={onClose}
-      title={item.task?.title ?? "Station"}
+      title={item.task?.title ?? t("route.station")}
       eyebrow={`${fmt.station(s.stationName)} · ${clock(s.plannedStart)} · ${fmt.duration(s.plannedMinutes)}`}
     >
       {editable ? (
@@ -256,17 +271,28 @@ function StationSheet({
                 type="time"
                 step={300}
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setMoveError(null);
+                }}
+                aria-invalid={moveError ? true : undefined}
+                aria-describedby={moveError ? "move-error" : undefined}
                 className="field max-w-36 font-mono text-lg"
               />
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={act(() => moveSessionTo(s.id, time), true)}
+                disabled={!timeValid}
+                onClick={move}
               >
                 {t("route.moveAndLock")}
               </Button>
             </div>
+            {moveError && (
+              <p id="move-error" role="alert" className="mt-3 text-sm text-signal">
+                {moveMessage[moveError]}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-between border-t border-rule-soft pt-6">

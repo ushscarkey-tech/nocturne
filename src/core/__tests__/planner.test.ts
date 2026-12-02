@@ -229,7 +229,7 @@ describe("journey vertical slice", () => {
     expect(d.tasks.every(awaitingConfirmation)).toBe(true);
 
     const { data: withTicket, ticket } = issueTicket(d, d.journeys[0].id, clock);
-    expect(ticket.serial).toBe("0924");
+    expect(ticket?.serial).toBe("0924");
     const summary = summarizeJourney(withTicket, withTicket.journeys[0]);
     expect(summary.focusedMinutes).toBe(30 + 40 + 50 + 30);
     expect(withTicket.journeys[0].completedAt).not.toBeNull();

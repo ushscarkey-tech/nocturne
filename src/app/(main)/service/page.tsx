@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   availabilityForDate,
+  MIN_USEFUL_MINUTES,
   totalMinutes,
   windowProblem,
+  type WindowProblem,
 } from "@/core/availability";
 import { addDays, serviceDate } from "@/core/time";
 import type { StudyWindow, WindowKind } from "@/core/types";
@@ -221,10 +223,17 @@ function WindowEditor({
   const kind: WindowKind =
     editor.mode === "exception" ? editor.kind : "available";
 
+  const problemText: Record<WindowProblem, string> = {
+    missing: t("service.problemMissing"),
+    order: t("service.problemOrder"),
+    late: t("service.problemLate"),
+    short: t("service.problemShort", { n: MIN_USEFUL_MINUTES }),
+  };
+
   function save() {
     const problem = windowProblem({ startTime: start, endTime: end });
     if (problem) {
-      setError(problem);
+      setError(problemText[problem]);
       return;
     }
     if (isWeekly) {
@@ -276,7 +285,7 @@ function WindowEditor({
       : t("service.extraTime");
 
   return (
-    <Sheet open onClose={onClose} title={title} eyebrow="Service Time">
+    <Sheet open onClose={onClose} title={title} eyebrow={t("service.title")}>
       <div className="space-y-7">
         {isWeekly ? (
           <div>
@@ -313,7 +322,7 @@ function WindowEditor({
             </div>
           </div>
         ) : (
-          <Field label="Date">
+          <Field label={t("service.date")}>
             <input
               type="date"
               className="field font-mono"
@@ -324,29 +333,33 @@ function WindowEditor({
           </Field>
         )}
         <div className="grid grid-cols-2 gap-6">
-          <Field label="From">
+          <Field label={t("service.from")}>
             <input
               type="time"
               className="field font-mono text-lg"
               value={start}
-              onChange={(e) => setStart(e.target.value)}
+              onChange={(e) => {
+                setStart(e.target.value);
+                setError(null);
+              }}
               step={300}
             />
           </Field>
-          <Field label="Until">
+          <Field label={t("service.until")}>
             <input
               type="time"
               className="field font-mono text-lg"
               value={end}
-              onChange={(e) => setEnd(e.target.value)}
+              onChange={(e) => {
+                setEnd(e.target.value);
+                setError(null);
+              }}
               step={300}
             />
           </Field>
         </div>
         <p className="-mt-3 text-xs leading-relaxed text-haze">
-          {t("service.lateNightsNote", {
-            type: isWeekly ? "that day" : "that date",
-          })}
+          {t("service.lateNightsNote")}
         </p>
         {w && isWeekly && (
           <Toggle

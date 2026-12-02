@@ -1,4 +1,4 @@
-import { DAY_START_MINUTES, dayOfWeek, parseHM } from "./time";
+import { DAY_START_MINUTES, dayOfWeek, isHM, parseHM } from "./time";
 import type { DateKey, StudyWindow } from "./types";
 
 /** Half-open interval in minutes past local midnight. */
@@ -75,12 +75,20 @@ export function windowInterval(w: Pick<StudyWindow, "startTime" | "endTime">): I
   return { start, end };
 }
 
-/** Why a window can't be saved, or null when it is valid. */
-export function windowProblem(w: Pick<StudyWindow, "startTime" | "endTime">): string | null {
+/**
+ * Why a window can't be saved, or null when it is valid. The UI renders the
+ * code in the traveller's language:
+ * `missing` (a time is empty or incomplete), `order` (ends before it starts),
+ * `late` (runs past 04:00), `short` (under MIN_USEFUL_MINUTES).
+ */
+export type WindowProblem = "missing" | "order" | "late" | "short";
+
+export function windowProblem(w: Pick<StudyWindow, "startTime" | "endTime">): WindowProblem | null {
+  if (!isHM(w.startTime) || !isHM(w.endTime)) return "missing";
   const { start, end } = windowInterval(w);
-  if (end <= start) return "Service must end after it starts.";
-  if (end > 1440 + DAY_START_MINUTES) return "A night's service has to end by 04:00.";
-  if (end - start < MIN_USEFUL_MINUTES) return `Windows need at least ${MIN_USEFUL_MINUTES} minutes.`;
+  if (end <= start) return "order";
+  if (end > 1440 + DAY_START_MINUTES) return "late";
+  if (end - start < MIN_USEFUL_MINUTES) return "short";
   return null;
 }
 

@@ -123,6 +123,10 @@ const journey: Partial<Record<keyof typeof source, string>> = {
   "journey.moreControls": "더 보기",
   "journey.standing": "정차 중",
   "journey.arrivesAt": "{time} 도착",
+  "journey.signalIs.low": "신호 · 흐림",
+  "journey.signalIs.steady": "신호 · 보통",
+  "journey.signalIs.sharp": "신호 · 또렷",
+  "journey.routeSuitsSignal": "지금 컨디션에 이미 맞는 노선이에요.",
 };
 
 export default journey;

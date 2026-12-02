@@ -8,10 +8,9 @@ import * as engine from "@/core/journey";
 import { newId } from "@/core/ids";
 import * as ops from "@/core/ops";
 import { applyRescue, type RescueStep } from "@/core/rescue";
-import { renumberDay } from "@/core/planner";
 import { createSeedData } from "@/core/seed";
 import { sessionsOn } from "@/core/sessions";
-import { atMinutes, DAY_START_MINUTES, parseHM, serviceDate } from "@/core/time";
+import { serviceDate } from "@/core/time";
 import type {
   CarriageId,
   FocusLevel,
@@ -213,7 +212,16 @@ function patchSession(data: NocturneData, id: string, patch: Partial<StudySessio
 
 export function optimizeRoute(focus?: FocusLevel) {
   const { data, change } = replan(current(), "optimize", { focus });
-  commit(data, change ?? { at: iso(new Date()), reason: "optimize", headline: "Route optimized", lines: ["Tonight's stations were already in the best order."] });
+  commit(data, change);
+  if (!change) {
+    useStore.getState().notify({
+      headline: "Route optimized",
+      lines: ["Tonight's stations were already in the best order."],
+      headlineKey: "route.optimized",
+      messages: [{ key: "route.alreadyBest" }],
+      tone: "info",
+    });
+  }
 }
 
 export function reorderRoute(orderedIds: string[]) {
@@ -262,18 +270,17 @@ export function resizeSession(id: string, delta: number) {
   commit(retimed, change);
 }
 
-/** Pin a station to a clock time. Moved stations are locked. */
-export function moveSessionTo(id: string, hhmm: string) {
-  const data = current();
-  const s = data.sessions.find((x) => x.id === id);
-  if (!s || s.status !== "planned") return;
-  // Times after midnight belong to the same night.
-  const minutes = parseHM(hhmm) < DAY_START_MINUTES ? parseHM(hhmm) + 1440 : parseHM(hhmm);
-  const start = atMinutes(s.date, minutes);
-  const end = new Date(start.getTime() + s.plannedMinutes * 60_000);
-  const moved = patchSession(data, id, { plannedStart: iso(start), plannedEnd: iso(end), locked: true });
-  const { data: next, change } = replan({ ...moved, sessions: renumberDay(moved.sessions, s.date) }, "edit", { mode: "retime" });
-  commit(next, change);
+export type MoveProblem = ops.MoveProblem;
+
+/**
+ * Pin a station to a clock time. Moved stations are locked. Returns why the
+ * move was refused (nothing changes then), or null once it is done.
+ */
+export function moveSessionTo(id: string, hhmm: string): MoveProblem | null {
+  const { data, change, problem } = ops.moveStation(current(), id, hhmm, new Date());
+  if (problem) return problem;
+  commit(data, change);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -299,7 +306,13 @@ export function reassessFocus(level: FocusLevel) {
   commit(data, change);
   if (!change) {
     const word = { low: "Low", steady: "Steady", sharp: "Sharp" }[level];
-    useStore.getState().notify({ headline: `Signal · ${word}`, lines: ["The route already suits how you feel."], tone: "info" });
+    useStore.getState().notify({
+      headline: `Signal · ${word}`,
+      lines: ["The route already suits how you feel."],
+      headlineKey: `journey.signalIs.${level}`,
+      messages: [{ key: "journey.routeSuitsSignal" }],
+      tone: "info",
+    });
   }
 }
 export const resumeService = (focus: FocusLevel) => run((d, now) => engine.resumeService(d, now, focus));
@@ -312,10 +325,10 @@ export function continueService(): boolean {
   return result.added;
 }
 
-export function issueTicket(journeyId: string): string {
+export function issueTicket(journeyId: string): string | null {
   const { data, ticket } = engine.issueTicket(current(), journeyId, new Date());
   commit(data);
-  return ticket.id;
+  return ticket?.id ?? null;
 }
 
 export function setCarriage(carriage: CarriageId) {

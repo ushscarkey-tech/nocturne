@@ -13,11 +13,13 @@ import { useStore } from "@/state/store";
 const TOTAL = SLIDES.length + 1;
 
 const LABEL = {
-  ko: { skip: "건너뛰기", prev: "이전", next: "다음", keys: "← → 넘기기 · F 전체 화면" },
-  en: { skip: "Skip", prev: "Back", next: "Next", keys: "← → to move · F for full screen" },
-  ja: { skip: "スキップ", prev: "前へ", next: "次へ", keys: "← → で移動 · F で全画面" },
-  zh: { skip: "跳过", prev: "上一页", next: "下一页", keys: "← → 翻页 · F 全屏" },
+  ko: { skip: "건너뛰기", prev: "이전", next: "다음", keys: "← → 넘기기 · F 전체 화면", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
+  en: { skip: "Skip", prev: "Back", next: "Next", keys: "← → to move · F for full screen", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
+  ja: { skip: "スキップ", prev: "前へ", next: "次へ", keys: "← → で移動 · F で全画面", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
+  zh: { skip: "跳过", prev: "上一页", next: "下一页", keys: "← → 翻页 · F 全屏", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
 } as const;
+
+const slideLabel = (template: string, n: number) => template.replace("{n}", String(n)).replace("{total}", String(TOTAL));
 
 /**
  * The intro: a short deck, trouble first, then what Nocturne does about it,
@@ -99,7 +101,7 @@ export default function IntroPage() {
       <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
         <p className="font-mono text-[0.6875rem] tracking-[0.35em] text-paper-dim">NOCTURNE</p>
         <div className="flex items-center gap-4">
-          <div className="flex gap-0.5" role="group" aria-label="Language">
+          <div className="flex gap-0.5" role="group" aria-label={l.language}>
             {LOCALES.map((x) => (
               <button
                 key={x.id}
@@ -151,19 +153,23 @@ export default function IntroPage() {
             ←
           </button>
           {/* The deck as a line of stations. */}
-          <div className="relative flex h-10 min-w-0 flex-1 items-center" aria-hidden>
-            <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2" style={{ background: C.rule }} />
-            <div className="absolute left-0 top-1/2 h-px -translate-y-1/2 transition-[width] duration-700" style={{ width: `${(index / (TOTAL - 1)) * 100}%`, background: C.lamp }} />
-            <div className="relative flex w-full justify-between">
+          <div className="relative flex h-10 min-w-0 flex-1 items-center">
+            <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2" style={{ background: C.rule }} aria-hidden />
+            <div className="absolute left-0 top-1/2 h-px -translate-y-1/2 transition-[width] duration-700" style={{ width: `${(index / (TOTAL - 1)) * 100}%`, background: C.lamp }} aria-hidden />
+            {/* Out of the tab order (the arrows and keys move the deck), but named for screen readers. */}
+            <div className="relative flex w-full justify-between" role="group" aria-label={l.slides}>
               {Array.from({ length: TOTAL }, (_, i) => (
                 <button
                   key={i}
                   type="button"
                   tabIndex={-1}
                   onClick={() => go(i)}
+                  aria-label={slideLabel(l.slide, i + 1)}
+                  aria-current={i === index ? "step" : undefined}
                   className="grid size-4 place-items-center"
                 >
                   <span
+                    aria-hidden
                     className="block rounded-full border transition-all duration-500"
                     style={{
                       width: i === index ? 10 : 6,

@@ -35,6 +35,8 @@ const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.statusDone": "완료",
   "lines.statusInProgress": "진행 중",
   "lines.statusNotStarted": "시작 전",
+  "lines.namePlaceholder": "생명과학 중간고사",
+  "lines.lineGone": "이 라인은 더 이상 없어요.",
 };
 
 export default lines;

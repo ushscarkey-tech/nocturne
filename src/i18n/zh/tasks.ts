@@ -69,6 +69,10 @@ const tasks: Partial<Record<keyof typeof source, string>> = {
   "tasks.editingTitle": "编辑任务",
   "tasks.saveChanges": "保存更改",
   "tasks.howTaskFeel": "任务感受",
+  "tasks.inAWeek": "一周后",
+  "tasks.notesPlaceholder": "章节、页码，任何在站点上用得到的内容。",
+  "tasks.progressLabel": "进度",
+  "tasks.logMinutes": "记录 {min}",
 };
 
 export default tasks;

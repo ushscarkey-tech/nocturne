@@ -69,6 +69,10 @@ const tasks: Partial<Record<keyof typeof source, string>> = {
   "tasks.tonight": "今夜{at}",
   "tasks.weekly": "毎週",
   "tasks.withoutEstimate": "推定がないと、タスクは受信箱で待ちます。",
+  "tasks.inAWeek": "1週間後",
+  "tasks.notesPlaceholder": "章やページ番号など、駅で役立つこと。",
+  "tasks.progressLabel": "進み具合",
+  "tasks.logMinutes": "{min}を記録",
 };
 
 export default tasks;

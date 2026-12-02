@@ -43,7 +43,7 @@ function LineDetail() {
     return (
       <div className="animate-fade">
         <BackLink />
-        <p className="mt-10 text-mist">This line no longer exists.</p>
+        <p className="mt-10 text-mist">{t("lines.lineGone")}</p>
       </div>
     );
   }

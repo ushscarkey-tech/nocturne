@@ -41,7 +41,7 @@ export function LineForm({
   return (
     <form onSubmit={submit} className="space-y-7" noValidate>
       <Field label={t("lines.lineName")}>
-        <input className="field text-lg" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Biology Midterm" ref={titleRef} />
+        <input className="field text-lg" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("lines.namePlaceholder")} ref={titleRef} />
       </Field>
       <Field label={t("lines.targetDate")} hint={t("lines.targetDateHint")}>
         <input type="date" className="field font-mono" value={targetDate} min={serviceDate(new Date())} onChange={(e) => setTargetDate(e.target.value)} />

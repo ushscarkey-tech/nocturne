@@ -33,6 +33,13 @@ const route: Partial<Record<keyof typeof source, string>> = {
   "route.underWay": "此站正在进行。",
   "route.completeRecord": "此站已完成并保留记录。",
   "route.dragInstructions": "要移动站点，按空格或回车拿起，用方向键移动，再按空格或回车放下。",
+  "route.station": "站点",
+  "route.optimized": "路线已优化",
+  "route.alreadyBest": "今晚的站点已经是最佳顺序。",
+  "route.moveInvalid": "请输入时间，例如 21:30。",
+  "route.movePast": "这个时间已经过去了。",
+  "route.moveOutside": "站点需要在今晚的运行时间之内。",
+  "route.moveOverlap": "这个时间与已锁定或正在进行的站点重叠。",
 };
 
 export default route;

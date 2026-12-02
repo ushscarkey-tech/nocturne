@@ -31,6 +31,13 @@ const route = {
   "route.underWay": "This station is under way.",
   "route.completeRecord": "This station is complete and stays on the record.",
   "route.dragInstructions": "To move a station, press space or enter to pick it up, use the arrow keys, then press space or enter again to drop it.",
+  "route.station": "Station",
+  "route.optimized": "Route optimized",
+  "route.alreadyBest": "Tonight's stations were already in the best order.",
+  "route.moveInvalid": "Enter a time, like 21:30.",
+  "route.movePast": "That time has already passed tonight.",
+  "route.moveOutside": "The station has to fit inside tonight's Service Time.",
+  "route.moveOverlap": "That time overlaps a locked or running station.",
 } as const;
 
 export default route;

@@ -67,6 +67,10 @@ const tasks = {
   "tasks.editingTitle": "Edit task",
   "tasks.saveChanges": "Save changes",
   "tasks.howTaskFeel": "How the task feels",
+  "tasks.inAWeek": "In a week",
+  "tasks.notesPlaceholder": "Chapters, page numbers, anything useful at the station.",
+  "tasks.progressLabel": "Progress",
+  "tasks.logMinutes": "Log {min}",
 } as const;
 
 export default tasks;

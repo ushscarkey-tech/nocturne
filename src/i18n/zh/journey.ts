@@ -123,6 +123,10 @@ const journey: Partial<Record<keyof typeof source, string>> = {
   "journey.moreControls": "更多",
   "journey.standing": "停车中",
   "journey.arrivesAt": "{time} 到达",
+  "journey.signalIs.low": "信号 · 低迷",
+  "journey.signalIs.steady": "信号 · 平稳",
+  "journey.signalIs.sharp": "信号 · 清醒",
+  "journey.routeSuitsSignal": "路线已经适合你现在的状态。",
 };
 
 export default journey;

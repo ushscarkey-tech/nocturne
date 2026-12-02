@@ -35,6 +35,8 @@ const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.statusDone": "已完成",
   "lines.statusInProgress": "进行中",
   "lines.statusNotStarted": "未开始",
+  "lines.namePlaceholder": "生物期中考试",
+  "lines.lineGone": "这条线路已不存在。",
 };
 
 export default lines;

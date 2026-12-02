@@ -35,6 +35,8 @@ const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.statusDone": "完了",
   "lines.statusInProgress": "進行中",
   "lines.statusNotStarted": "未着手",
+  "lines.namePlaceholder": "生物の中間テスト",
+  "lines.lineGone": "このラインはもうありません。",
 };
 
 export default lines;

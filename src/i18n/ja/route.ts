@@ -33,6 +33,13 @@ const route: Partial<Record<keyof typeof source, string>> = {
   "route.underWay": "この駅は進行中です。",
   "route.unlockTime": "固定を解く",
   "route.dragInstructions": "駅を動かすには、スペースかEnterで持ち上げ、矢印キーで移動し、もう一度スペースかEnterで置きます。",
+  "route.station": "駅",
+  "route.optimized": "ルートを最適化しました",
+  "route.alreadyBest": "今夜の駅はすでに最適な順番です。",
+  "route.moveInvalid": "21:30のように時刻を入力してください。",
+  "route.movePast": "その時刻はもう過ぎています。",
+  "route.moveOutside": "駅は今夜の運行時間内に収める必要があります。",
+  "route.moveOverlap": "固定された駅か進行中の駅と時間が重なります。",
 };
 
 export default route;

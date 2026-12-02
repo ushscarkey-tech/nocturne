@@ -26,6 +26,13 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.running": "운행 중",
   "service.pauseDescription": "이 시간을 삭제하지 않고 일시 중지해요.",
   "service.paused": ", 일시 중지됨",
+  "service.date": "날짜",
+  "service.from": "시작",
+  "service.until": "종료",
+  "service.problemMissing": "시작과 종료 시간을 모두 입력해 주세요.",
+  "service.problemOrder": "종료 시간은 시작 시간보다 늦어야 해요.",
+  "service.problemLate": "하룻밤 운행은 04:00 전에 끝나야 해요.",
+  "service.problemShort": "운행 시간은 최소 {n}분이어야 해요.",
 };
 
 export default service;

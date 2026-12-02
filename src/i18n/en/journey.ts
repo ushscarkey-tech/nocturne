@@ -136,6 +136,10 @@ const journey = {
   "journey.moreControls": "More",
   "journey.standing": "Standing",
   "journey.arrivesAt": "arr. {time}",
+  "journey.signalIs.low": "Signal · Low",
+  "journey.signalIs.steady": "Signal · Steady",
+  "journey.signalIs.sharp": "Signal · Sharp",
+  "journey.routeSuitsSignal": "The route already suits how you feel.",
 } as const;
 
 export default journey;

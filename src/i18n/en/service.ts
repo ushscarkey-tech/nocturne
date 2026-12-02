@@ -24,6 +24,13 @@ const service = {
   "service.running": "Running",
   "service.pauseDescription": "Pause this window without deleting it.",
   "service.paused": ", paused",
+  "service.date": "Date",
+  "service.from": "From",
+  "service.until": "Until",
+  "service.problemMissing": "Enter both times.",
+  "service.problemOrder": "Service must end after it starts.",
+  "service.problemLate": "A night's service has to end by 04:00.",
+  "service.problemShort": "Windows need at least {n} minutes.",
 } as const;
 
 export default service;

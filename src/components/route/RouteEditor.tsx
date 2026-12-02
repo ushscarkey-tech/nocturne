@@ -144,7 +144,7 @@ function SortableStation({
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
-            aria-label={t("route.reorder", { task: item.task?.title ?? "station" })}
+            aria-label={t("route.reorder", { task: item.task?.title ?? t("route.station") })}
             className="flex h-11 w-10 cursor-grab touch-none items-center justify-center rounded-lg text-haze transition-colors hover:text-paper active:cursor-grabbing"
           >
             <Icon name="grip" size={18} />
@@ -161,7 +161,7 @@ function MoreButton({ item, onOpen }: { item: StationItem; onOpen: (item: Statio
     <button
       type="button"
       onClick={() => onOpen(item)}
-      aria-label={t("route.options", { task: item.task?.title ?? "station" })}
+      aria-label={t("route.options", { task: item.task?.title ?? t("route.station") })}
       className="flex h-11 w-10 items-center justify-center rounded-lg text-haze transition-colors hover:text-paper"
     >
       <Icon name="dots" size={18} />

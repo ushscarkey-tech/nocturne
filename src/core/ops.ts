@@ -6,10 +6,10 @@
 import * as engine from "./journey";
 import { newId } from "./ids";
 import { schedulingProfile } from "./learning";
-import { planToday } from "./planner";
-import { MIN_USEFUL_MINUTES, stopsOf } from "./availability";
-import { activeSession, upcomingOn } from "./sessions";
-import { serviceDate } from "./time";
+import { planToday, renumberDay } from "./planner";
+import { availabilityForDate, MIN_USEFUL_MINUTES, stopsOf } from "./availability";
+import { activeSession, remainingSeconds, spanOf, upcomingOn } from "./sessions";
+import { atMinutes, DAY_START_MINUTES, isHM, minutesFrom, parseHM, serviceDate } from "./time";
 import type { FocusLevel, NocturneData, ReplanReason, RouteChange, Task } from "./types";
 
 export interface OpResult {
@@ -200,4 +200,46 @@ export function logTaskProgress(data: NocturneData, id: string, minutes: number,
   const t = data.tasks.find((x) => x.id === id);
   if (!t) return { data, change: null };
   return editTask(data, id, { remainingMinutes: Math.max(0, t.remainingMinutes - minutes) }, now);
+}
+
+/**
+ * Why a station can't be moved to a clock time, or null when it can:
+ * `invalid` (not a complete HH:MM), `past` (already gone tonight),
+ * `outside` (not inside Service Time), `overlap` (on top of a locked or
+ * running station).
+ */
+export type MoveProblem = "invalid" | "past" | "outside" | "overlap";
+
+/** Service-day minutes for a clock time: times before 04:00 belong to the same night. */
+function nightMinutes(hhmm: string): number {
+  const m = parseHM(hhmm);
+  return m < DAY_START_MINUTES ? m + 1440 : m;
+}
+
+export function moveProblem(data: NocturneData, id: string, hhmm: string, now: Date): MoveProblem | null {
+  const s = data.sessions.find((x) => x.id === id);
+  if (!s || s.status !== "planned" || !isHM(hhmm)) return "invalid";
+  const start = nightMinutes(hhmm);
+  const end = start + s.plannedMinutes;
+  const today = serviceDate(now);
+  const nowMin = minutesFrom(s.date, now);
+  if (s.date < today || (s.date === today && start < Math.floor(nowMin))) return "past";
+  if (!availabilityForDate(data.windows, s.date).some((w) => w.start <= start && end <= w.end)) return "outside";
+  const busy = data.sessions
+    .filter((x) => x.id !== id && x.date === s.date && (x.status === "active" || (x.status === "planned" && x.locked)))
+    .map((x) => (x.status === "active" ? { start: nowMin, end: nowMin + remainingSeconds(x, now) / 60 } : spanOf(x)));
+  if (busy.some((b) => start < b.end && b.start < end)) return "overlap";
+  return null;
+}
+
+/** Pin a station to a clock time (it becomes locked), or say why it can't go there. */
+export function moveStation(data: NocturneData, id: string, hhmm: string, now: Date): OpResult & { problem: MoveProblem | null } {
+  const problem = moveProblem(data, id, hhmm, now);
+  if (problem) return { data, change: null, problem };
+  const s = data.sessions.find((x) => x.id === id)!;
+  const start = atMinutes(s.date, nightMinutes(hhmm));
+  const end = new Date(start.getTime() + s.plannedMinutes * 60_000);
+  const sessions = data.sessions.map((x) => (x.id === id ? { ...x, plannedStart: iso(start), plannedEnd: iso(end), locked: true } : x));
+  const moved = { ...data, sessions: renumberDay(sessions, s.date) };
+  return { ...replan(moved, "edit", now, { mode: "retime" }), problem: null };
 }

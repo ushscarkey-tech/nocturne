@@ -33,6 +33,13 @@ const route: Partial<Record<keyof typeof source, string>> = {
   "route.underWay": "이 정거장은 진행 중입니다.",
   "route.completeRecord": "이 정거장은 완료되었고 기록에 남습니다.",
   "route.dragInstructions": "정거장을 옮기려면 스페이스나 엔터로 집고, 화살표 키로 움직인 뒤, 다시 스페이스나 엔터로 내려놓으세요.",
+  "route.station": "정거장",
+  "route.optimized": "노선 점검 완료",
+  "route.alreadyBest": "오늘 밤 정거장은 이미 가장 좋은 순서예요.",
+  "route.moveInvalid": "21:30처럼 시간을 입력해 주세요.",
+  "route.movePast": "이미 지나간 시간이에요.",
+  "route.moveOutside": "정거장은 오늘 밤 운행 시간 안에 들어가야 해요.",
+  "route.moveOverlap": "고정된 정거장이나 지금 달리는 정거장과 시간이 겹쳐요.",
 };
 
 export default route;

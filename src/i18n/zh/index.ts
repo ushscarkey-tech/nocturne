@@ -17,6 +17,7 @@ import insights from "./insights";
 import tasksPage from "./tasksPage";
 import notify from "./notify";
 import scene from "./scene";
+import errors from "./errors";
 
 const messages = {
   ...core,
@@ -38,6 +39,7 @@ const messages = {
   ...tasksPage,
   ...notify,
   ...scene,
+  ...errors,
 };
 
 export default messages;

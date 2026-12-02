@@ -63,11 +63,14 @@ export function TaskForm({
   const today = serviceDate(new Date());
   const set = <K extends keyof TaskDraft>(k: K, v: TaskDraft[K]) => setD((prev) => ({ ...prev, [k]: v }));
 
+  // The Friday chip only when it isn't already "Tomorrow" (Thursday) or "In a week" (Friday).
+  const friday = nextWeekday(today, 5);
+  const fridayDistinct = friday !== addDays(today, 1) && friday !== addDays(today, 7);
   const quickDates: { label: string; value: string | null }[] = [
     { label: t("common.today"), value: today },
     { label: t("common.tomorrow"), value: addDays(today, 1) },
-    { label: fmt.weekdayOf(5), value: nextWeekday(today, 5) },
-    { label: "In a week", value: addDays(today, 7) },
+    ...(fridayDistinct ? [{ label: fmt.weekdayOf(5), value: friday }] : []),
+    { label: t("tasks.inAWeek"), value: addDays(today, 7) },
     { label: t("common.someday"), value: null },
   ];
 
@@ -268,7 +271,7 @@ export function TaskForm({
                 className="field min-h-20 resize-y"
                 value={d.description}
                 onChange={(e) => set("description", e.target.value)}
-                placeholder="Chapters, page numbers, anything useful at the station."
+                placeholder={t("tasks.notesPlaceholder")}
               />
             </Field>
           </div>

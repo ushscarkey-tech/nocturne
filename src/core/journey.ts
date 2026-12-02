@@ -202,6 +202,8 @@ export function board(
   args: { focus: FocusLevel; carriage: CarriageId },
   now: Date,
 ): EngineResult {
+  // Only one station runs at a time: boarding again (a second tab or device) is a no-op.
+  if (activeSession(data.sessions)) return { data, change: null };
   const date = serviceDate(now);
   const ensured = ensureJourney(data, now, args.carriage);
   let next = ensured.data;
@@ -373,7 +375,8 @@ export function settleStale(data: NocturneData, now: Date): NocturneData {
 export function finishEarly(data: NocturneData, now: Date, wholeTask: boolean): EngineResult {
   const { data: closedData, closed } = closeActive(data, now, wholeTask ? "early-all" : "early");
   if (!closed) return { data, change: null };
-  const journey = journeyFor(closedData, closed.date)!;
+  const journey = journeyFor(closedData, closed.date);
+  if (!journey) return { data: closedData, change: null };
   const startFrom = new Date(now.getTime() + breakAfter(closed.completedMinutes, stopsOf(closedData.profile)) * 60_000);
   const planned = replan(closedData, { now, mode: "retime", reason: "finish-early", startFrom }, journey.focus);
   const j = afterStation(planned.data, withChange(journey, planned.change), now);
@@ -390,7 +393,8 @@ export function needMoreTime(data: NocturneData, now: Date, minutes: number): En
     plannedEnd: iso(new Date(new Date(active.plannedEnd).getTime() + minutes * 60_000)),
   };
   const next = { ...data, sessions: replaceSession(data.sessions, extended) };
-  const journey = journeyFor(next, active.date)!;
+  const journey = journeyFor(next, active.date);
+  if (!journey) return { data: next, change: null };
   const planned = replan(next, { now, mode: "retime", reason: "more-time" }, journey.focus);
   return { data: replaceJourney(planned.data, withChange(journey, planned.change)), change: planned.change };
 }
@@ -419,9 +423,10 @@ export function lowFocus(data: NocturneData, now: Date): EngineResult {
     },
     "low",
   );
-  let journey = journeyFor(planned.data, active.date)!;
-  journey = withChange(
-    { ...journey, focus: "low", focusLog: [...journey.focusLog, { at: iso(now), level: "low" }] },
+  const found = journeyFor(planned.data, active.date);
+  if (!found) return { data: planned.data, change: planned.change };
+  let journey = withChange(
+    { ...found, focus: "low", focusLog: [...found.focusLog, { at: iso(now), level: "low" }] },
     planned.change,
   );
   journey = afterStation(planned.data, journey, now, LOW_FOCUS_STOP_MINUTES);
@@ -445,7 +450,8 @@ export function resume(data: NocturneData, now: Date): EngineResult {
     plannedEnd: iso(new Date(now.getTime() + remainingMs)),
   };
   const next = { ...data, sessions: replaceSession(data.sessions, resumed) };
-  const journey = journeyFor(next, active.date)!;
+  const journey = journeyFor(next, active.date);
+  if (!journey) return { data: next, change: null };
   const planned = replan(next, { now, mode: "retime", reason: "depart" }, journey.focus);
   return { data: planned.data, change: null };
 }
@@ -455,6 +461,8 @@ export function depart(data: NocturneData, now: Date): EngineResult {
   const date = serviceDate(now);
   const journey = journeyFor(data, date);
   if (!journey) return { data, change: null };
+  // A station is already running (another tab or device departed first).
+  if (activeSession(data.sessions)) return { data, change: null };
   const next = upcomingOn(data.sessions, date)[0];
   if (!next) return { data: replaceJourney(data, { ...journey, phase: "final", stopEndsAt: null }), change: null };
   const started: NocturneData = { ...data, sessions: startStation(data, next, now, journey.focus) };
@@ -487,6 +495,7 @@ export function reassessFocus(data: NocturneData, now: Date, level: FocusLevel):
 export function resumeService(data: NocturneData, now: Date, focus: FocusLevel): EngineResult {
   const journey = journeyFor(data, serviceDate(now));
   if (!journey) return { data, change: null };
+  if (activeSession(data.sessions)) return { data, change: null };
   const planned = replan(data, { now, mode: "reoptimize", reason: "service-resume", focus, scope: "tonight" }, focus);
   const updated = withChange(
     { ...journey, focus, focusLog: [...journey.focusLog, { at: iso(now), level: focus }] },
@@ -519,10 +528,11 @@ export function endJourney(data: NocturneData, now: Date): EngineResult {
   return { data: replaceJourney(next, { ...journey, phase: "final", stopEndsAt: null, completedAt: journey.completedAt ?? iso(now) }), change: null };
 }
 
-export function issueTicket(data: NocturneData, journeyId: string, now: Date): { data: NocturneData; ticket: Ticket } {
+export function issueTicket(data: NocturneData, journeyId: string, now: Date): { data: NocturneData; ticket: Ticket | null } {
   const existing = data.tickets.find((t) => t.journeyId === journeyId);
-  const journey = data.journeys.find((j) => j.id === journeyId)!;
   if (existing) return { data, ticket: existing };
+  const journey = data.journeys.find((j) => j.id === journeyId);
+  if (!journey) return { data, ticket: null };
   const [, m, d] = journey.date.split("-");
   const ticket: Ticket = {
     id: newId(),
@@ -562,10 +572,11 @@ export function removeTask(data: NocturneData, taskId: string, now: Date): Engin
   const startFrom = journey?.phase === "stop" && journey.stopEndsAt ? new Date(journey.stopEndsAt) : undefined;
   const planned = replan(next, { now, mode: "reoptimize", reason: "task-change", startFrom }, journey?.focus ?? "steady");
   next = planned.data;
-  if (journey?.startedAt && active?.taskId === taskId) {
-    next = replaceJourney(next, afterStation(next, withChange(journeyFor(next, date)!, planned.change), now));
-  } else if (journey?.startedAt) {
-    next = replaceJourney(next, withChange(journeyFor(next, date)!, planned.change));
+  const current = journeyFor(next, date);
+  if (current?.startedAt && active?.taskId === taskId) {
+    next = replaceJourney(next, afterStation(next, withChange(current, planned.change), now));
+  } else if (current?.startedAt) {
+    next = replaceJourney(next, withChange(current, planned.change));
   }
   return { data: next, change: planned.change };
 }

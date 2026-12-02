@@ -26,6 +26,13 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.running": "运行中",
   "service.pauseDescription": "暂停此时间段但不删除。",
   "service.paused": "，已暂停",
+  "service.date": "日期",
+  "service.from": "开始",
+  "service.until": "结束",
+  "service.problemMissing": "请填写开始和结束时间。",
+  "service.problemOrder": "结束时间必须晚于开始时间。",
+  "service.problemLate": "一晚的运行必须在 04:00 前结束。",
+  "service.problemShort": "时段至少需要 {n} 分钟。",
 };
 
 export default service;

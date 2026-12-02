@@ -69,6 +69,10 @@ const tasks: Partial<Record<keyof typeof source, string>> = {
   "tasks.editingTitle": "할 일 편집",
   "tasks.saveChanges": "변경 저장",
   "tasks.howTaskFeel": "할 일이 어떤 느낌인가요",
+  "tasks.inAWeek": "일주일 뒤",
+  "tasks.notesPlaceholder": "단원, 쪽수처럼 정거장에서 도움이 될 메모.",
+  "tasks.progressLabel": "진행도",
+  "tasks.logMinutes": "{min} 기록",
 };
 
 export default tasks;

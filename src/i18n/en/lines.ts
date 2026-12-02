@@ -33,6 +33,8 @@ const lines = {
   "lines.statusDone": "done",
   "lines.statusInProgress": "in progress",
   "lines.statusNotStarted": "not started",
+  "lines.namePlaceholder": "Biology Midterm",
+  "lines.lineGone": "This line no longer exists.",
 } as const;
 
 export default lines;

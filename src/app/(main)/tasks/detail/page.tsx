@@ -159,7 +159,7 @@ function TaskDetail() {
               aria-valuenow={Math.round(progress * 100)}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label="Progress"
+              aria-label={t("tasks.progressLabel")}
             >
               <div
                 className="h-px bg-lamp transition-[width] duration-1000"
@@ -357,7 +357,7 @@ function TaskDetail() {
               setLogging(false);
             }}
           >
-            Log {fmt.duration(logMinutes)}
+            {t("tasks.logMinutes", { min: logMinutes })}
           </Button>
         </div>
       </Sheet>

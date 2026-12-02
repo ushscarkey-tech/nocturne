@@ -13,12 +13,21 @@ export function toDateKey(d: Date): DateKey {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** The service day an instant belongs to. */
+/**
+ * The service day an instant belongs to. Wall-clock based, so the night
+ * still rolls over at 04:00 on the clock when DST starts or ends overnight.
+ */
 export function serviceDate(d: Date): DateKey {
-  return toDateKey(new Date(d.getTime() - DAY_START_HOUR * 3_600_000));
+  if (d.getHours() >= DAY_START_HOUR) return toDateKey(d);
+  const prev = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+  return toDateKey(prev);
 }
 
-/** Minutes since midnight of the service day (can exceed 1440 after midnight). */
+/**
+ * Wall-clock minutes since midnight of the service day (can exceed 1440
+ * after midnight). Like Service Time windows, these are clock minutes: on a
+ * DST night 03:30 is 210 + 1440 whether the night was 23 or 25 hours long.
+ */
 export function serviceMinutes(d: Date, date: DateKey = serviceDate(d)): number {
   return minutesFrom(date, d);
 }
@@ -48,16 +57,25 @@ export function parseHM(value: string): number {
   return h * 60 + (m || 0);
 }
 
+/** A complete "HH:MM" clock time (what a filled `<input type="time">` gives). */
+export function isHM(value: string): boolean {
+  const m = /^(\d{2}):(\d{2})$/.exec(value);
+  return !!m && Number(m[1]) < 24 && Number(m[2]) < 60;
+}
+
 export function formatHM(minutes: number): string {
   const m = Math.round(minutes);
   return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 }
 
-/** Local Date at `minutes` past midnight of `key`. */
+/**
+ * Local Date at wall-clock `minutes` past midnight of `key` (1500 is 01:00
+ * the next morning). A time skipped by DST lands just after the gap, and a
+ * repeated hour resolves to its first occurrence.
+ */
 export function atMinutes(key: DateKey, minutes: number): Date {
-  const d = parseDateKey(key);
-  d.setHours(0, 0, 0, 0);
-  return new Date(d.getTime() + Math.round(minutes * 60_000));
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, Math.round(minutes * 60_000));
 }
 
 /** Minutes past local midnight (fractional). */
@@ -65,10 +83,13 @@ export function minutesOfDay(d: Date): number {
   return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 }
 
-/** Minutes past midnight of `key` for an instant (may exceed 1440 or be negative). */
+/**
+ * Wall-clock minutes past midnight of `key` for an instant (may exceed 1440
+ * or be negative). The inverse of `atMinutes`, whatever DST does overnight.
+ */
 export function minutesFrom(key: DateKey, iso: string | Date): number {
-  const t = typeof iso === "string" ? new Date(iso).getTime() : iso.getTime();
-  return (t - parseDateKey(key).getTime()) / 60_000;
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  return diffDays(key, toDateKey(d)) * 1440 + minutesOfDay(d) + d.getMilliseconds() / 60_000;
 }
 
 export function clock(iso: string | Date): string {
