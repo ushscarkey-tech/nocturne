@@ -52,6 +52,15 @@ const settings = {
   "settings.installOther": "Look for Install app or Add to Home Screen in your browser's menu.",
   "settings.shortStops": "Short Station Stops",
   "settings.shortStopsHint": "5 minutes after a long station instead of 10, to fit more in.",
+  "settings.backup": "Backup",
+  "settings.backupBody": "Save everything to a file, or bring it back from one. Useful before clearing the browser or moving to another device.",
+  "settings.export": "Download a backup",
+  "settings.import": "Restore from a file",
+  "settings.confirmImport": "Restore this backup?",
+  "settings.importBody": "Your tasks, lines, journeys and tickets are replaced with the ones in the file ({tasks} tasks).",
+  "settings.importFailed": "That file isn't a Nocturne backup.",
+  "settings.imported": "Backup restored",
+  "settings.actionFailed": "That didn't go through: {error}. Nothing was changed.",
 } as const;
 
 export default settings;

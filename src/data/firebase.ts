@@ -27,6 +27,7 @@ import {
 import { normalizeData, type CollectionName, type NocturneData, type Profile } from "@/core/types";
 import { COLLECTIONS, type ChangeSet, type Repository } from "./repository";
 import type { CloudBackend } from "./cloud";
+import { TabChannel } from "./tabs";
 
 /**
  * Firebase backend: Auth (email + password) and Firestore.
@@ -71,12 +72,20 @@ type Entity = { id: string };
 
 export class FirebaseRepository implements Repository {
   readonly kind = "firebase" as const;
+  private readonly tabs: TabChannel;
 
   constructor(
     private readonly userId: string,
     /** Called when a write that was already let through fails later. */
-    private readonly onLateError: (message: string) => void = () => {},
-  ) {}
+    private readonly onLateError: (error: unknown) => void = () => {},
+  ) {
+    this.tabs = new TabChannel(`nocturne:tabs:${userId}`);
+  }
+
+  /** Other tabs of this account announce what they saved. */
+  watch(listener: (data: NocturneData | null) => void): () => void {
+    return this.tabs.watch(listener);
+  }
 
   private get db() {
     return firebase().db;
@@ -101,7 +110,7 @@ export class FirebaseRepository implements Repository {
     return normalizeData({ profile: { ...(profileSnap.data() as Profile), id: this.userId }, ...collections });
   }
 
-  async save(_next: NocturneData, changes: ChangeSet): Promise<void> {
+  async save(next: NocturneData, changes: ChangeSet): Promise<void> {
     const batches = this.batches((write) => {
       if (changes.profile) write((b) => b.set(doc(this.db, "users", this.userId), { ...changes.profile }));
       for (const name of COLLECTIONS) {
@@ -110,16 +119,22 @@ export class FirebaseRepository implements Repository {
       }
     });
     await this.commit(batches);
+    this.tabs.post(next);
   }
 
+  /** Writes come before deletes, and only stale records are deleted, so a failure part-way never empties the account. */
   async replaceAll(next: NocturneData): Promise<void> {
     const existing = await Promise.all(COLLECTIONS.map(async (name) => [name, (await getDocs(this.col(name))).docs.map((d) => d.id)] as const));
     const batches = this.batches((write) => {
-      for (const [name, ids] of existing) for (const id of ids) write((b) => b.delete(doc(this.col(name), id)));
       write((b) => b.set(doc(this.db, "users", this.userId), { ...next.profile }));
       for (const name of COLLECTIONS) for (const e of next[name] as Entity[]) write((b) => b.set(doc(this.col(name), e.id), { ...e }));
+      for (const [name, ids] of existing) {
+        const keep = new Set((next[name] as Entity[]).map((e) => e.id));
+        for (const id of ids) if (!keep.has(id)) write((b) => b.delete(doc(this.col(name), id)));
+      }
     });
     await this.commit(batches);
+    this.tabs.post(next);
   }
 
   private batches(fill: (write: (op: (b: WriteBatch) => void) => void) => void): WriteBatch[] {
@@ -150,8 +165,7 @@ export class FirebaseRepository implements Repository {
         settled = true;
       },
       (e: unknown) => {
-        const message = e instanceof Error ? e.message : "Changes could not be saved.";
-        if (settled) this.onLateError(message);
+        if (settled) this.onLateError(e);
         settled = true;
         throw e;
       },

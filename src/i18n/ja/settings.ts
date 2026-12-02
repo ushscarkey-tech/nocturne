@@ -54,6 +54,15 @@ const settings: Partial<Record<keyof typeof source, string>> = {
   "settings.installOther": "ブラウザのメニューからアプリをインストールまたはホーム画面に追加を探します。",
   "settings.shortStops": "短い停車",
   "settings.shortStopsHint": "長い駅の後の停車が10分から5分に短くなり、もっと詰められます。",
+  "settings.backup": "バックアップ",
+  "settings.backupBody": "すべてをファイルに保存したり、ファイルから戻したりできます。ブラウザのデータを消す前や端末を移るときに。",
+  "settings.export": "バックアップをダウンロード",
+  "settings.import": "ファイルから復元",
+  "settings.confirmImport": "このバックアップを復元しますか？",
+  "settings.importBody": "タスク、ライン、旅、乗車券がファイルの内容（タスク {tasks} 件）に置き換わります。",
+  "settings.importFailed": "Nocturne のバックアップファイルではありません。",
+  "settings.imported": "バックアップを復元しました",
+  "settings.actionFailed": "完了できませんでした：{error}。何も変更されていません。",
 };
 
 export default settings;

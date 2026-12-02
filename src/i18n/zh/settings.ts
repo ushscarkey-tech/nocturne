@@ -54,6 +54,15 @@ const settings: Partial<Record<keyof typeof source, string>> = {
   "settings.installOther": "在浏览器菜单中寻找安装应用或添加到主屏幕的选项。",
   "settings.shortStops": "短停靠",
   "settings.shortStopsHint": "长站后停靠从 10 分钟变为 5 分钟，能安排更多。",
+  "settings.backup": "备份",
+  "settings.backupBody": "把所有内容保存为文件，或从文件恢复。清理浏览器或换设备前很有用。",
+  "settings.export": "下载备份",
+  "settings.import": "从文件恢复",
+  "settings.confirmImport": "恢复此备份？",
+  "settings.importBody": "你的任务、线路、旅程和车票将被替换为文件中的内容（{tasks} 个任务）。",
+  "settings.importFailed": "这不是 Nocturne 备份文件。",
+  "settings.imported": "备份已恢复",
+  "settings.actionFailed": "未能完成：{error}。没有任何更改。",
 };
 
 export default settings;

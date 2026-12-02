@@ -54,6 +54,15 @@ const settings: Partial<Record<keyof typeof source, string>> = {
   "settings.installOther": "브라우저 메뉴에서 '앱 설치'나 '홈 화면에 추가'를 찾아 누르세요.",
   "settings.shortStops": "짧은 정차",
   "settings.shortStopsHint": "긴 정거장 뒤 쉬는 시간을 10분 대신 5분으로. 더 많이 담을 수 있어요.",
+  "settings.backup": "백업",
+  "settings.backupBody": "모든 기록을 파일로 저장하거나 파일에서 되살려요. 브라우저를 정리하거나 기기를 옮기기 전에 유용해요.",
+  "settings.export": "백업 내려받기",
+  "settings.import": "파일에서 복원",
+  "settings.confirmImport": "이 백업으로 복원할까요?",
+  "settings.importBody": "할 일, 라인, 여정, 승차권이 파일의 내용(할 일 {tasks}개)으로 바뀌어요.",
+  "settings.importFailed": "Nocturne 백업 파일이 아니에요.",
+  "settings.imported": "백업을 복원했어요",
+  "settings.actionFailed": "처리하지 못했어요: {error}. 바뀐 건 없어요.",
 };
 
 export default settings;

@@ -234,6 +234,14 @@ export const PROFILE_DEFAULTS = {
 
 /** Fill fields added after a record was saved, so old data keeps working. */
 export function normalizeData(data: NocturneData): NocturneData {
+  // A collection that is missing or not a list (a partial write, an old or
+  // hand-edited backup) becomes empty; entries without an id are dropped.
+  const list = <T extends { id: string }>(value: unknown): T[] =>
+    Array.isArray(value)
+      ? (value.filter((e) => e !== null && typeof e === "object" && typeof (e as { id?: unknown }).id === "string") as T[])
+      : [];
+  const tasks = list<Task>(data.tasks);
+  const journeys = list<Journey>(data.journeys);
   return {
     ...data,
     profile: {
@@ -243,11 +251,19 @@ export function normalizeData(data: NocturneData): NocturneData {
       onboardedAt:
         data.profile.onboardedAt !== undefined
           ? data.profile.onboardedAt
-          : data.tasks.length > 0 || data.journeys.length > 0
+          : tasks.length > 0 || journeys.length > 0
             ? data.profile.createdAt
             : null,
     },
-    tasks: data.tasks.map((t) => ({ ...t, userEstimatedMinutes: t.userEstimatedMinutes ?? null })),
-    sessions: data.sessions.map((s) => ({ ...s, endedBy: s.endedBy ?? null, extendedMinutes: s.extendedMinutes ?? 0 })),
+    tasks: tasks.map((t) => ({ ...t, userEstimatedMinutes: t.userEstimatedMinutes ?? null })),
+    windows: list<StudyWindow>(data.windows),
+    sessions: list<StudySession>(data.sessions).map((s) => ({ ...s, endedBy: s.endedBy ?? null, extendedMinutes: s.extendedMinutes ?? 0 })),
+    lines: list<Line>(data.lines),
+    journeys: journeys.map((j) => ({
+      ...j,
+      focusLog: Array.isArray(j.focusLog) ? j.focusLog : [],
+      changeLog: Array.isArray(j.changeLog) ? j.changeLog : [],
+    })),
+    tickets: list<Ticket>(data.tickets),
   };
 }

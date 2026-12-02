@@ -39,14 +39,33 @@ function markSent(key: string) {
   }
 }
 
-function send(key: string, title: string, body: string) {
-  if (sentSet().has(key)) return;
-  markSent(key);
-  try {
-    new Notification(title, { body, tag: key, silent: true });
-  } catch {
-    /* some platforms only allow notifications from a service worker */
+const inFlight = new Set<string>();
+
+/**
+ * Show through the service worker where there is one: Android Chrome only
+ * allows that ("Illegal constructor" for `new Notification`), and it works in
+ * the background everywhere. A notice counts as sent only once it showed, so
+ * a failure is tried again on the next check.
+ */
+async function show(key: string, title: string, body: string): Promise<void> {
+  const options: NotificationOptions = { body, tag: key, silent: true };
+  const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration().catch(() => undefined) : undefined;
+  if (registration?.active) {
+    await registration.showNotification(title, options);
+    return;
   }
+  new Notification(title, options);
+}
+
+function send(key: string, title: string, body: string) {
+  if (sentSet().has(key) || inFlight.has(key)) return;
+  inFlight.add(key);
+  show(key, title, body)
+    .then(() => markSent(key))
+    .catch(() => {
+      /* not shown: tried again next minute while it is still due */
+    })
+    .finally(() => inFlight.delete(key));
 }
 
 /**

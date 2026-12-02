@@ -45,6 +45,12 @@ jobs:
           NEXT_PUBLIC_MCP_URL: ${{ vars.NEXT_PUBLIC_MCP_URL || 'https://nocturne-mcp.vercel.app' }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      # Give the service worker this deploy's version, so it starts fresh caches
+      # and deletes the previous deploy's (see public/sw.js).
+      - name: Stamp service worker version
+        run: |
+          sed -i "s/__NOCTURNE_BUILD__/${GITHUB_SHA::12}-${GITHUB_RUN_ATTEMPT}/" out/sw.js
+          grep -q "__NOCTURNE_BUILD__" out/sw.js && { echo "sw.js was not stamped"; exit 1; } || true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

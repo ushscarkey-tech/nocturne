@@ -24,7 +24,8 @@ export interface CloudBackend {
   resetPassword?(email: string): Promise<void>;
   /** A long-lived credential for this sign-in, handed to the MCP server when the traveller connects Claude. */
   sessionToken?(): Promise<string | null>;
-  repository(userId: string, onLateError?: (message: string) => void): Repository;
+  /** `onLateError` hears about failures after a save already returned (or an offline start). */
+  repository(userId: string, onLateError?: (error: unknown) => void): Repository;
 }
 
 const firebaseConfigured = Boolean(

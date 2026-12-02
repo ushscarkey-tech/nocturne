@@ -16,11 +16,14 @@ import {
   notificationsSupported,
   requestNotifications,
 } from "@/lib/notify";
+import { backupFileName, downloadText, exportBackup, parseBackup, pickTextFile } from "@/data/backup";
+import { describeSaveError } from "@/data/errors";
 import { loadSampleData, updateProfile } from "@/state/actions";
 import {
   MCP_URL,
   isCloudConfigured,
   resetDemo,
+  restoreBackup,
   signOut,
 } from "@/state/session";
 import { useData, useStore } from "@/state/store";
@@ -34,6 +37,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const [name, setName] = useState(data.profile.name);
   const [confirm, setConfirm] = useState<null | "reset" | "sample">(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notifyOn, setNotifyOn] = useState(false);
   const supported = useSyncExternalStore(
     () => () => {},
@@ -231,8 +235,16 @@ export default function SettingsPage() {
                   <Button
                     variant="ghost"
                     onClick={async () => {
-                      await signOut();
-                      router.replace("/login");
+                      try {
+                        await signOut();
+                        router.replace("/login");
+                      } catch (e) {
+                        setActionError(
+                          t("settings.actionFailed", {
+                            error: describeSaveError(e, p.locale),
+                          }),
+                        );
+                      }
                     }}
                   >
                     {t("settings.signOut")}
@@ -257,6 +269,12 @@ export default function SettingsPage() {
                 </>
               )}
             </div>
+            {actionError && (
+              <p role="alert" className="mt-3 text-sm text-signal">
+                {actionError}
+              </p>
+            )}
+            <BackupData />
             <InstallApp />
             {mode === "cloud" && MCP_URL && <ClaudeConnector />}
             <button
@@ -301,14 +319,112 @@ export default function SettingsPage() {
             onClick={async () => {
               const which = confirm;
               setConfirm(null);
-              if (which === "reset") await resetDemo();
-              else await loadSampleData();
-              router.push("/tonight");
+              setActionError(null);
+              try {
+                if (which === "reset") await resetDemo();
+                else await loadSampleData();
+                router.push("/tonight");
+              } catch (e) {
+                // Nothing was replaced: the store only shows new data once it is saved.
+                setActionError(
+                  t("settings.actionFailed", {
+                    error: describeSaveError(e, p.locale),
+                  }),
+                );
+              }
             }}
           >
             {confirm === "reset"
               ? t("settings.resetDemo")
               : t("settings.replace")}
+          </Button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+/** Download everything as a file, or restore from one (the only way back for data kept in this browser). */
+function BackupData() {
+  const data = useData();
+  const { t } = useI18n();
+  const [pending, setPending] = useState<{ text: string; tasks: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <div className="mt-8 rounded-[4px] border border-rule-soft p-4">
+      <p className="eyebrow">{t("settings.backup")}</p>
+      <p className="mt-2 text-sm leading-relaxed text-mist">
+        {t("settings.backupBody")}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => downloadText(backupFileName(), exportBackup(data))}
+        >
+          {t("settings.export")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={async () => {
+            setError(null);
+            const text = await pickTextFile();
+            if (text === null) return;
+            const parsed = parseBackup(text);
+            if (!parsed) setError(t("settings.importFailed"));
+            else setPending({ text, tasks: parsed.tasks.filter((x) => x.status !== "archived").length });
+          }}
+        >
+          {t("settings.import")}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-signal">
+          {error}
+        </p>
+      )}
+      <Sheet
+        open={pending !== null}
+        onClose={() => setPending(null)}
+        title={t("settings.confirmImport")}
+        eyebrow={t("settings.cantUndo")}
+      >
+        <p className="text-sm leading-relaxed text-mist">
+          {t("settings.importBody", { tasks: pending?.tasks ?? 0 })}
+        </p>
+        <div className="mt-8 flex justify-end gap-3">
+          <Button variant="ghost" onClick={() => setPending(null)}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={async () => {
+              if (!pending) return;
+              setBusy(true);
+              try {
+                await restoreBackup(pending.text);
+                useStore.getState().notify({
+                  headline: t("settings.imported"),
+                  lines: [],
+                  tone: "info",
+                });
+              } catch (e) {
+                setError(
+                  t("settings.actionFailed", {
+                    error: describeSaveError(e, data.profile.locale),
+                  }),
+                );
+              } finally {
+                setBusy(false);
+                setPending(null);
+              }
+            }}
+          >
+            {t("settings.replace")}
           </Button>
         </div>
       </Sheet>
