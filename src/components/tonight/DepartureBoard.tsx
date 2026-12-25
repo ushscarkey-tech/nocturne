@@ -68,8 +68,8 @@ export function DepartureBoard({
       {/* Hangers: the board hangs from the canopy. */}
       <span className="absolute -top-3 left-[18%] h-3 w-px bg-white/10" aria-hidden />
       <span className="absolute -top-3 right-[18%] h-3 w-px bg-white/10" aria-hidden />
-      <div className="flex items-center justify-between font-mono text-[0.5625rem] tracking-[0.28em] text-paper/45 lg:text-[0.625rem]">
-        <span>{t("scene.departures").toUpperCase()}</span>
+      <div className="flex items-center justify-between font-mono text-[0.75rem] tracking-[0.28em] text-paper/70 lg:text-[0.75rem]">
+        <span>{t("scene.departures")}</span>
         {recent ? (
           <span className="flex items-center gap-1.5 text-lamp/90">
             <span className="h-1 w-1 rounded-full bg-lamp motion-safe-only animate-led" aria-hidden />
@@ -85,10 +85,10 @@ export function DepartureBoard({
         ))}
       </ol>
       {more(4) > 0 && (
-        <p className="mt-1 text-right font-mono text-[0.5625rem] tracking-[0.2em] text-haze lg:hidden">{t("scene.moreStations", { n: more(4) })}</p>
+        <p className="mt-1 text-right font-mono text-[0.75rem] tracking-[0.2em] text-mist lg:hidden">{t("scene.moreStations", { n: more(4) })}</p>
       )}
       {more(8) > 0 && (
-        <p className="mt-2 hidden text-right font-mono text-[0.625rem] tracking-[0.2em] text-haze lg:block">{t("scene.moreStations", { n: more(8) })}</p>
+        <p className="mt-2 hidden text-right font-mono text-[0.75rem] tracking-[0.2em] text-mist lg:block">{t("scene.moreStations", { n: more(8) })}</p>
       )}
       {transfers.map((x) => {
         const day = transferDay(forecast, x.taskId, today);
@@ -117,19 +117,19 @@ function Row({ s, title, mark, hideOnShort, wideOnly }: { s: StudySession; title
       <span className="font-mono text-[0.8125rem] tabular text-[#e8c88f] lg:text-[1.0625rem]">
         <FlipText text={clock(s.plannedStart)} stagger={25} />
       </span>
-      <span className="station-label truncate font-mono text-[0.5625rem] tracking-[0.14em] text-paper/50 lg:text-[0.6875rem]">{fmt.station(s.stationName)}</span>
+      <span className="station-label truncate font-mono text-[0.75rem] tracking-[0.14em] text-paper/70 lg:text-[0.8125rem]">{fmt.station(s.stationName)}</span>
       <span className="truncate text-[0.8125rem] text-paper-dim lg:text-[0.9375rem]">{title}</span>
-      <span key={mark?.kind ?? (running ? "run" : "same")} className="animate-enter whitespace-nowrap text-right font-mono text-[0.625rem] tracking-[0.06em] lg:text-[0.75rem]">
+      <span key={mark?.kind ?? (running ? "run" : "same")} className="animate-enter whitespace-nowrap text-right font-mono text-[0.75rem] tracking-[0.06em] lg:text-[0.75rem]">
         {running ? (
           <span className="inline-flex items-center gap-1 text-[#9fd4b4]">
             <span className="h-1 w-1 rounded-full bg-[#9fd4b4] motion-safe-only animate-breathe" aria-hidden />
             {t("scene.status.running")}
           </span>
         ) : !mark || mark.kind === "same" ? (
-          <span className="text-haze">{fmt.duration(s.plannedMinutes)}</span>
+          <span className="text-mist">{fmt.duration(s.plannedMinutes)}</span>
         ) : mark.kind === "earlier" ? (
           <span className="text-lamp" title={t("scene.wasAt", { at: mark.from })}>
-            <span className="mr-1 text-haze line-through decoration-haze/60">{mark.from}</span>
+            <span className="mr-1 text-mist line-through decoration-haze/60">{mark.from}</span>
             {t("scene.status.earlier")}
           </span>
         ) : mark.kind === "later" ? (
@@ -169,9 +169,9 @@ export function RecentChangeDetail({ data, now, forecast }: { data: NocturneData
   const moved = route.filter((s) => recent.diff.marks[s.id] && recent.diff.marks[s.id].kind !== "same");
   const reasons = recent.messages ? recent.messages.map(tm) : recent.lines;
   return (
-    <section className="mb-7 rounded-[4px] border border-lamp/20 bg-lamp/[0.03] px-4 py-3.5" aria-label={t("scene.recentChange")}>
-      <p className="flex items-center justify-between font-mono text-[0.625rem] tracking-[0.22em] text-lamp/90">
-        <span>{t("scene.recentChange").toUpperCase()}</span>
+    <section className="mb-7 rounded-xl bg-night-700 px-4 py-3.5" aria-label={t("scene.recentChange")}>
+      <p className="flex items-center justify-between text-[0.9375rem] font-semibold">
+        <span>{t("scene.recentChange")}</span>
         <span className="tabular">{clock(recent.at)}</span>
       </p>
       <div className="mt-2 space-y-0.5 text-sm text-paper-dim">

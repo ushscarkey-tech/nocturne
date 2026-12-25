@@ -7,7 +7,6 @@ import { recursOn } from "@/core/allocate";
 import { routeOf } from "@/core/sessions";
 import { serviceDate } from "@/core/time";
 import type { Task } from "@/core/types";
-import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
@@ -94,24 +93,21 @@ function TasksView() {
   const empty = !data.tasks.some((task) => task.status !== "archived");
 
   return (
-    <div className="animate-fade">
+    <div>
       <header className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-5xl leading-none">
+          <h1 className="font-display text-3xl">
             {t("tasksPage.title")}
           </h1>
         </div>
-        <Button variant="primary" size="md" onClick={() => setFormOpen(true)}>
-          <Icon name="plus" size={16} /> {t("tasksPage.newTask")}
-        </Button>
       </header>
 
-      <form onSubmit={quickCapture} className="mt-10">
+      <form onSubmit={quickCapture} className="mt-6">
         <label className="sr-only" htmlFor="capture">
           {t("quickadd.placeholder")}
         </label>
-        <div className="flex items-center gap-3 border-b border-rule focus-within:border-lamp-dim">
-          <Icon name="plus" size={16} className="text-haze" />
+        <div className="flex items-center gap-3 rounded-lg bg-night-800 px-4 focus-within:outline-2 focus-within:outline-lamp">
+          <Icon name="plus" size={16} className="text-mist" />
           <input
             id="capture"
             value={capture}
@@ -119,19 +115,19 @@ function TasksView() {
             placeholder={t("quickadd.placeholder")}
             enterKeyHint="done"
             autoComplete="off"
-            className="w-full bg-transparent py-3 text-base text-paper placeholder:text-haze focus:outline-none"
+            className="h-13 w-full bg-transparent text-base text-paper placeholder:text-haze focus:outline-none"
           />
         </div>
       </form>
 
       {empty && (
-        <p className="mt-12 max-w-sm text-sm leading-relaxed text-mist">
+        <p className="mt-8 max-w-md text-[0.9375rem] leading-relaxed text-paper-dim">
           {t("tasksPage.empty")}
         </p>
       )}
 
       {/* Wide screens: what's on now at left, what's coming at right. */}
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-16 xl:gap-x-20">
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
         <div>
           <TaskSection
             id="inbox"
@@ -167,7 +163,7 @@ function TasksView() {
           />
 
           {sections.done.length > 0 && (
-            <section className="mt-12">
+            <section className="mt-9">
               <button
                 type="button"
                 onClick={() => setShowDone((v) => !v)}
@@ -178,7 +174,7 @@ function TasksView() {
                 <Icon
                   name="chevron"
                   size={12}
-                  className={`transition-transform duration-500 ${showDone ? "rotate-90" : ""}`}
+                  className={`transition-transform duration-150 ${showDone ? "rotate-90" : ""}`}
                 />
               </button>
               {showDone && (
@@ -228,14 +224,14 @@ function TaskSection({
 }) {
   if (tasks.length === 0) return null;
   return (
-    <section className="mt-12" aria-labelledby={`section-${id}`}>
+    <section className="mt-9" aria-labelledby={`section-${id}`}>
       <div className="flex items-baseline justify-between">
-        <h2 id={`section-${id}`} className="eyebrow">
+        <h2 id={`section-${id}`} className="text-lg font-bold">
           {title}
         </h2>
-        <span className="font-mono text-xs text-haze">{tasks.length}</span>
+        <span className="tabular text-[0.9375rem] text-mist">{tasks.length}</span>
       </div>
-      {hint && <p className="mt-1 text-xs text-haze">{hint}</p>}
+      {hint && <p className="mt-1 text-sm text-mist">{hint}</p>}
       <ul className="mt-2 divide-y divide-rule-soft">
         {tasks.map((t) => (
           <TaskRow

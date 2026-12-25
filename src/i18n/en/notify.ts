@@ -1,10 +1,12 @@
 const notify = {
-  "notify.departs": "Your train departs in 5 min",
-  "notify.platform": "Platform {platform} · {at}",
+  "notify.arrived": "{task}: time is up",
+  "notify.arrivedBody": "Take a short break, then go on to the next station.",
+  "notify.departs": "Departing in 5 minutes",
+  "notify.platform": "Platform {platform}, {at}",
   "notify.dueToday": "Due today",
-  "notify.dueTomorrow": "1 day left",
-  "notify.dueIn": "{n} days left",
-  "notify.left": "{task} · {min} left",
+  "notify.dueTomorrow": "Due tomorrow",
+  "notify.dueIn": "Due in {n} days",
+  "notify.left": "{task}, {min} left",
 } as const;
 
 export default notify;

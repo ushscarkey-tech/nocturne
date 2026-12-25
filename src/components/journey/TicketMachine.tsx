@@ -177,7 +177,7 @@ export function TicketMachine({
         <Link href="/tonight" className="-ml-2 rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("scene.leaveMachine")}>
           <Icon name="close" />
         </Link>
-        <p className="font-mono text-[0.625rem] tracking-[0.3em] text-haze">{t("scene.machine").toUpperCase()} · N-{details.platform}</p>
+        <p className="font-mono text-[0.75rem] tracking-[0.3em] text-mist">{t("scene.machine")} · N-{details.platform}</p>
         {onQuickBoard && !printing ? (
           <button type="button" onClick={onQuickBoard} className="-mr-2 min-h-11 px-2 text-xs text-mist underline decoration-rule underline-offset-4 hover:text-paper">
             {t("scene.quickBoard")}
@@ -213,45 +213,45 @@ export function TicketMachine({
 
           {/* The railway's navy band across the top, lettered in white. */}
           <div className="relative -mx-4 mb-3.5 flex items-center justify-between border-b-2 border-[#8c2f25] bg-[#1e2c44] px-5 py-2.5">
-            <p className="font-mono text-[0.6875rem] tracking-[0.35em] text-[#e9e4d6]">NOCTURNE</p>
-            <p className="flex items-center gap-1.5 font-mono text-[0.5625rem] tracking-[0.25em] text-[#b9c0cc]">
-              {t("scene.machine").toUpperCase()}
+            <p className="font-mono text-[0.8125rem] tracking-[0.35em] text-[#e9e4d6]">NOCTURNE</p>
+            <p className="flex items-center gap-1.5 font-mono text-[0.75rem] tracking-[0.25em] text-[#b9c0cc]">
+              {t("scene.machine")}
               <span className="h-1.5 w-1.5 rounded-full bg-[#5fd37a] shadow-[0_0_5px_rgba(95,211,122,0.8)] motion-safe-only animate-led" aria-hidden />
             </p>
           </div>
 
           <Display>
-            <div className="flex justify-between font-mono text-[0.5625rem] tracking-[0.25em] text-[#f0c27a]/50">
+            <div className="flex justify-between font-mono text-[0.75rem] tracking-[0.25em] text-[#f0c27a]/75">
               <span>{t("scene.nightService")}</span>
               <span>{t("scene.platform", { n: details.platform })}</span>
             </div>
-            <p className="mt-2.5 animate-enter font-mono text-[clamp(2rem,9.5vw,2.5rem)] font-light leading-none tabular text-paper" style={{ animationDelay: "550ms" }}>
+            <p className="mt-2.5 animate-enter font-mono text-[clamp(1.75rem,8.2vw,2.4rem)] font-medium leading-none tabular text-paper" style={{ animationDelay: "550ms" }}>
               <FlipText text={`${dep} → ${arr}`} stagger={30} />
             </p>
-            <p className="mt-2 animate-enter font-mono text-xs tracking-[0.12em] text-[#f0c27a]/60" style={{ animationDelay: "700ms" }}>
-              {t("scene.stopsSummary", { n: summary.remaining, min: fmt.duration(summary.plannedMinutes) }).toUpperCase()}
+            <p className="mt-2 animate-enter font-mono text-xs tracking-[0.12em] text-[#f0c27a]/75" style={{ animationDelay: "700ms" }}>
+              {t("scene.stopsSummary", { n: summary.remaining, min: fmt.duration(summary.plannedMinutes) })}
             </p>
             <dl className="mt-3.5 animate-enter space-y-1.5 border-t border-[#f0c27a]/10 pt-3 font-mono text-xs tracking-[0.12em]" style={{ animationDelay: "850ms" }}>
               <Row label={t("scene.stepRoute")} active={step === "route"} onClick={() => !printing && setStep("route")}>
-                <span className="truncate">{fmt.station(from)} → {fmt.station(to)}</span>
+                <span className="truncate">{from === to ? fmt.station(from) : `${fmt.station(from)} → ${fmt.station(to)}`}</span>
                 {routeOk && <span className="text-[#f4c67c]">OK</span>}
               </Row>
               <Row label={t("scene.stepFocus")} active={step === "focus"} onClick={() => !printing && routeOk && setStep("focus")}>
-                {focus ? <FlipText text={t(`common.${focus}` as MessageKey).toUpperCase()} /> : <span className="text-[#f0c27a]/25">—</span>}
+                {focus ? <FlipText text={t(`common.${focus}` as MessageKey)} /> : <span className="text-[#f0c27a]/75">—</span>}
               </Row>
               <Row label={t("scene.stepCarriage")} active={step === "carriage"} onClick={() => !printing && focus && setStep("carriage")}>
-                {focus ? <FlipText text={carriageName.toUpperCase()} /> : <span className="text-[#f0c27a]/25">—</span>}
+                {focus ? <FlipText text={carriageName} /> : <span className="text-[#f0c27a]/75">—</span>}
               </Row>
             </dl>
             <p className="mt-3.5 min-h-[1.25rem] animate-enter truncate text-sm text-[#e3b06a]" aria-live="polite" style={{ animationDelay: "1000ms" }}>
               {printing ? (
-                <span className="font-mono text-[0.6875rem] tracking-[0.3em] text-[#f4c67c]">
-                  {stage === "printing" ? <>{t("scene.printing")}<span className="motion-safe-only animate-breathe">…</span></> : t("scene.takeTicket").toUpperCase()}
+                <span className="font-mono text-[0.8125rem] tracking-[0.3em] text-[#f4c67c]">
+                  {stage === "printing" ? <>{t("scene.printing")}<span className="motion-safe-only animate-breathe">…</span></> : t("scene.takeTicket")}
                 </span>
               ) : step === "route" ? (
                 firstTask && (
                   <>
-                    <span className="font-mono text-[0.625rem] tracking-[0.14em] text-[#f0c27a]/45">{t("scene.firstStop")}</span> {firstTask.title}
+                    <span className="font-mono text-[0.75rem] tracking-[0.14em] text-[#f0c27a]/75">{t("scene.firstStop")}</span> {firstTask.title}
                   </>
                 )
               ) : step === "focus" ? (
@@ -305,9 +305,9 @@ export function TicketMachine({
                   <button
                     type="button"
                     onClick={() => setStep(step === "carriage" ? "focus" : "route")}
-                    className="mt-2 flex h-9 items-center gap-1 px-1 font-mono text-[0.625rem] tracking-[0.2em] text-[#5b5547] hover:text-[#2a2822]"
+                    className="mt-2 flex h-9 items-center gap-1 px-1 font-mono text-[0.75rem] tracking-[0.2em] text-[#5b5547] hover:text-[#2a2822]"
                   >
-                    <Icon name="back" size={13} /> {t("scene.back").toUpperCase()}
+                    <Icon name="back" size={13} /> {t("scene.back")}
                   </button>
                 )}
               </div>
@@ -315,7 +315,7 @@ export function TicketMachine({
           </div>
 
           {/* The ticket slot. */}
-          <p className="mt-4 text-center font-mono text-[0.5625rem] tracking-[0.35em] text-[#5b5547]" aria-hidden>
+          <p className="mt-4 text-center font-mono text-[0.75rem] tracking-[0.35em] text-[#5b5547]" aria-hidden>
             ▼ {t("scene.ticketSlot")}
           </p>
           <div className="relative mx-auto mt-1.5 h-3.5 w-[76%] rounded-[2px] border border-[#7a715d] bg-[#0b0b0a] shadow-[inset_0_3px_4px_rgba(0,0,0,0.95),0_1px_0_rgba(255,255,255,0.5)]">
@@ -386,7 +386,7 @@ function Display({ children }: { children: ReactNode }) {
 function Row({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} className="grid w-full grid-cols-[4.75rem_1fr_auto] items-center gap-2 text-left">
-      <dt className={active ? "text-[#f4c67c]" : "text-[#f0c27a]/40"}>{label}</dt>
+      <dt className={active ? "text-[#f4c67c]" : "text-[#f0c27a]/75"}>{label}</dt>
       <dd className="flex min-w-0 items-center gap-2 text-[#f0c27a]/90">{children}</dd>
       <span className={`h-3 w-1.5 ${active ? "bg-[#f4c67c]/80 motion-safe-only animate-led" : ""}`} aria-hidden />
     </button>
@@ -426,7 +426,7 @@ function Key({
     >
       {selected && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#e0452f] shadow-[0_0_5px_rgba(224,69,47,0.9)]" aria-hidden />}
       <span className="uppercase">{children}</span>
-      {sub && <span className="mt-1 max-w-full truncate font-sans text-[0.625rem] tracking-normal text-[#5b5547]">{sub}</span>}
+      {sub && <span className="mt-1 max-w-full truncate font-sans text-[0.75rem] tracking-normal text-[#5b5547]">{sub}</span>}
     </button>
   );
 }

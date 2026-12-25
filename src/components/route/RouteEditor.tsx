@@ -134,7 +134,7 @@ function SortableStation({
       rowProps={{
         ref: setNodeRef,
         style: { transform: CSS.Translate.toString(transform), transition },
-        className: isDragging ? "relative z-10 rounded-[4px] bg-night-800/90 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)]" : "",
+        className: isDragging ? "relative z-10 rounded-lg bg-night-800/90 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.9)]" : "",
       }}
       actions={
         <div className="flex shrink-0 items-center">
@@ -145,7 +145,7 @@ function SortableStation({
             {...attributes}
             {...listeners}
             aria-label={t("route.reorder", { task: item.task?.title ?? t("route.station") })}
-            className="flex h-11 w-10 cursor-grab touch-none items-center justify-center rounded-lg text-haze transition-colors hover:text-paper active:cursor-grabbing"
+            className="flex h-11 w-10 cursor-grab touch-none items-center justify-center rounded-lg text-mist transition-colors hover:text-paper active:cursor-grabbing"
           >
             <Icon name="grip" size={18} />
           </button>
@@ -162,7 +162,7 @@ function MoreButton({ item, onOpen }: { item: StationItem; onOpen: (item: Statio
       type="button"
       onClick={() => onOpen(item)}
       aria-label={t("route.options", { task: item.task?.title ?? t("route.station") })}
-      className="flex h-11 w-10 items-center justify-center rounded-lg text-haze transition-colors hover:text-paper"
+      className="flex h-11 w-10 items-center justify-center rounded-lg text-mist transition-colors hover:text-paper"
     >
       <Icon name="dots" size={18} />
     </button>

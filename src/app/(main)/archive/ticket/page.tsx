@@ -136,7 +136,7 @@ function TicketDetail() {
         className="mt-10 border-t border-rule-soft pt-8"
         aria-labelledby="stations-title"
       >
-        <h3 id="stations-title" className="eyebrow">
+        <h3 id="stations-title" className="text-lg font-bold">
           {t("archive.stations")}
         </h3>
         <ol className="mt-3 divide-y divide-rule-soft">
@@ -149,23 +149,23 @@ function TicketDetail() {
                 <span className="block truncate text-paper-dim">
                   {titleOf(st.taskId)}
                 </span>
-                <span className="eyebrow text-[0.6rem] text-haze">
+                <span className="eyebrow text-[0.8125rem] text-mist">
                   {fmt.station(st.stationName)} ·{" "}
                   {clock(st.actualStart ?? st.plannedStart)}
                 </span>
               </span>
-              <span className="shrink-0 text-right font-mono text-xs tabular text-mist">
+              <span className="shrink-0 text-right tabular text-[0.8125rem] text-mist">
                 {st.status === "done" || st.status === "partial"
                   ? fmt.duration(st.completedMinutes)
                   : t("archive.notReached")}
                 {st.status === "partial" && (
-                  <span className="block text-haze">
+                  <span className="block text-mist">
                     {t("archive.partial")}
                   </span>
                 )}
                 {st.status === "done" &&
                   st.completedMinutes !== st.workMinutes && (
-                    <span className="block text-haze">
+                    <span className="block text-mist">
                       {t("archive.planned")} {fmt.duration(st.workMinutes)}
                     </span>
                   )}
@@ -183,7 +183,7 @@ function TicketDetail() {
           <ul className="mt-3 space-y-4">
             {journey.changeLog.map((c) => (
               <li key={c.at} className="border-l border-rule pl-4 text-sm">
-                <p className="font-mono text-xs text-haze tabular">
+                <p className="tabular text-[0.8125rem] text-mist">
                   {clock(c.at)}
                 </p>
                 {(c.messages ? c.messages.map(tm) : c.lines).map((l, i) => (
@@ -209,12 +209,10 @@ function TicketDetail() {
       <div className="lg:mt-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-x-20 xl:gap-x-28">
         <div className="lg:sticky lg:top-16">
           <header className="mt-6 text-center">
-            <p className="eyebrow">
-              {issued ? t("archive.ticketIssued") : t("archive.journey")}
-            </p>
-            <h1 className="mt-1.5 font-display text-3xl leading-tight">
+            <h1 className="font-display text-3xl leading-tight">
               {fmt.longDate(journey.date)}
             </h1>
+            {issued && <p className="mt-1 text-paper-dim">{t("archive.ticketIssued")}</p>}
           </header>
 
           <div className="nocturne-unfold mt-6 flex justify-center">
@@ -230,7 +228,7 @@ function TicketDetail() {
               type="button"
               onClick={() => setDetailsOpen(true)}
               aria-haspopup="dialog"
-              className="flex h-11 items-center gap-2 rounded-[3px] px-5 text-sm text-mist transition-colors duration-500 ease-[var(--ease-glide)] hover:text-paper"
+              className="flex h-11 items-center gap-2 rounded-lg px-5 text-sm text-mist transition-colors duration-150 ease-[var(--ease-glide)] hover:text-paper"
             >
               {t("archive.journeyDetails")}
               <Icon name="chevron" size={14} className="-rotate-90" />
@@ -242,7 +240,7 @@ function TicketDetail() {
           className="hidden lg:block lg:pt-6"
           aria-label={t("archive.journeyDetails")}
         >
-          <h2 className="eyebrow mb-8">{t("archive.journeyDetails")}</h2>
+          <h2 className="mb-6 text-lg font-bold">{t("archive.journeyDetails")}</h2>
           {details}
         </section>
       </div>
@@ -251,7 +249,7 @@ function TicketDetail() {
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         title={t("archive.journeyDetails")}
-        eyebrow={fmt.longDate(journey.date)}
+        note={fmt.longDate(journey.date)}
         wide
       >
         {details}
@@ -275,8 +273,8 @@ function BackLink() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="eyebrow text-[0.625rem]">{label}</dt>
-      <dd className="mt-1.5 font-mono text-base tabular text-paper">{value}</dd>
+      <dt className="eyebrow text-[0.8125rem]">{label}</dt>
+      <dd className="mt-1.5 tabular text-base text-paper">{value}</dd>
     </div>
   );
 }

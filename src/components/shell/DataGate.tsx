@@ -7,7 +7,7 @@ import { activeSession, remainingSeconds } from "@/core/sessions";
 import { serviceDate } from "@/core/time";
 import { downloadText, pickTextFile } from "@/data/backup";
 import { introSeen } from "@/lib/intro";
-import { checkNotifications } from "@/lib/notify";
+import { checkNotifications, notifyArrival } from "@/lib/notify";
 import { arrive, depart, ensureToday } from "@/state/actions";
 import { bootstrap, persistStorage, recoverLocal, restoreBackup } from "@/state/session";
 import { useStore } from "@/state/store";
@@ -57,7 +57,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
   if (status === "error") {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-8 text-center">
-        <p className="eyebrow">{t("shell.signalLost")}</p>
+        <h1 className="font-display text-2xl">{t("shell.signalLost")}</h1>
         <p className="max-w-sm text-mist">{error}</p>
         <Button variant="secondary" onClick={() => useStore.getState().reset()}>
           {t("shell.retry")}
@@ -71,8 +71,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
   if (status !== "ready" || needsWelcome) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-5" role="status" aria-live="polite">
-        <span className="h-1.5 w-1.5 animate-breathe rounded-full bg-lamp" aria-hidden />
-        <p className="eyebrow">{t("shell.preparingRoute")}</p>
+        <p className="animate-fade text-paper-dim" style={{ animationDelay: "600ms" }}>{t("shell.preparingRoute")}</p>
       </div>
     );
   }
@@ -83,7 +82,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
       {repo?.kind === "memory" && (
         <p
           role="status"
-          className="fixed inset-x-0 top-0 z-50 border-b border-signal/40 bg-night-850/95 px-4 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-xs text-signal"
+          className="fixed inset-x-0 top-0 z-50 border-b border-signal/40 bg-night-850/95 px-4 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-[0.8125rem] text-signal"
         >
           {t("shell.memoryOnly")}
         </p>
@@ -116,7 +115,6 @@ function Recovery() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-8 py-12 text-center">
-      <p className="eyebrow">{t("shell.recover.eyebrow")}</p>
       <h1 className="max-w-md font-display text-3xl leading-tight">{t("shell.recover.title")}</h1>
       <p className="max-w-sm text-sm leading-relaxed text-mist">
         {recovery.backupKey ? t("shell.recover.body") : t("shell.recover.bodyNoCopy")}
@@ -127,7 +125,7 @@ function Recovery() {
             <Button variant="primary" disabled={busy} onClick={() => run(() => recoverLocal("salvaged"))}>
               {t("shell.recover.salvage")}
             </Button>
-            <p className="-mt-1 text-xs text-mist">
+            <p className="-mt-1 text-[0.8125rem] text-mist">
               {t("shell.recover.salvageNote", {
                 tasks: salvaged.tasks.length,
                 journeys: salvaged.journeys.length,
@@ -160,7 +158,7 @@ function Recovery() {
           </p>
         )}
         {confirmFresh ? (
-          <div className="mt-2 rounded-[4px] border border-rule-soft p-4">
+          <div className="mt-2 rounded-lg border border-rule-soft p-4">
             <p className="text-sm leading-relaxed text-mist">{t("shell.recover.freshConfirm")}</p>
             <div className="mt-3 flex justify-center gap-3">
               <Button variant="ghost" size="sm" onClick={() => setConfirmFresh(false)}>
@@ -271,6 +269,7 @@ function JourneyDaemon() {
       const active = activeSession(data.sessions);
       if (active?.resumedAt && remainingSeconds(active, now) <= 0) {
         arrive();
+        notifyArrival(data, active.id);
         return;
       }
       const journey = journeyFor(data, today);

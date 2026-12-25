@@ -3,12 +3,13 @@
 /**
  * Shared pieces for the intro deck (src/app/intro). Each slide is its own file
  * under ./slides, exports a default component taking `SlideProps`, keeps its
- * copy for all four languages in the file (`useCopy`), and builds its moving
- * picture from these parts and plain CSS. No 3D, no libraries: transforms and
- * opacity only, and a still, finished frame for reduced motion.
+ * copy for all four languages in the file (`useCopy`), and draws one picture
+ * the way a metro map is drawn: a thick coloured line, round white stations,
+ * a square terminal. Pictures are plain SVG moved by transforms, with a still,
+ * finished frame for reduced motion.
  */
 
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { Locale } from "@/core/types";
 import { useLocale } from "@/i18n";
 
@@ -17,24 +18,20 @@ export interface SlideProps {
   active: boolean;
 }
 
-/** The deck's palette: the app's own (navy night, paper, lamp amber, moss, beige, signal). */
+/** The app's tokens (globals.css), for SVG fills, and a line colour per subject (lib/lines). */
 export const C = {
-  night: "#05080e",
-  panel: "#0c121c",
-  panel2: "#111925",
-  rule: "#222d38",
-  paper: "#efe6d3",
-  paperDim: "#cdc3ae",
-  mist: "#8f978f",
-  haze: "#5b645e",
-  lamp: "#dcae6a",
-  amber: "#e8b872",
-  moss: "#2d3d35",
-  mossLight: "#5a7466",
-  beige: "#c8b796",
-  umber: "#5a4535",
-  signal: "#c98a7a",
-  navy: "#1e2c44",
+  ground: "var(--color-night-900)",
+  deep: "var(--color-night-950)",
+  field: "var(--color-night-800)",
+  track: "var(--color-night-700)",
+  paper: "var(--color-paper)",
+  dim: "var(--color-paper-dim)",
+  mist: "var(--color-mist)",
+  signal: "var(--color-signal)",
+  math: "#f58a4b",
+  english: "#4fb3e8",
+  korean: "#7ccf6a",
+  science: "#b79bf2",
 } as const;
 
 /** This slide's words in the reader's language. */
@@ -42,75 +39,58 @@ export function useCopy<T>(copy: Record<Locale, T>): T {
   return copy[useLocale()] ?? copy.en;
 }
 
-const reduceQuery = "(prefers-reduced-motion: reduce)";
-const subscribeReduce = (fn: () => void) => {
-  const m = window.matchMedia(reduceQuery);
-  m.addEventListener("change", fn);
-  return () => m.removeEventListener("change", fn);
-};
-/** True when the reader asked for less motion: show the finished frame, still. */
-export function useReducedMotion() {
-  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(reduceQuery).matches, () => false);
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (fn) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", fn);
+      return () => m.removeEventListener("change", fn);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
 }
 
+/** True when the reader asked for less motion: show the finished frame, still. */
+export const useReducedMotion = () => useMedia("(prefers-reduced-motion: reduce)");
+
+const FADE = 400;
+
 /**
- * A scripted timeline for a looping demonstration: returns the current step
- * (0 … steps.length − 1). Each entry is how long that step holds, in ms. It
- * starts at 0 whenever the slide becomes active, loops while active, and with
- * reduced motion sits on the last step.
+ * A scripted demonstration: `holds` is how long each step stays, in ms. It
+ * starts over whenever the slide comes on and repeats while it is there; with
+ * reduced motion it sits on the last step. `run` changes on every start, so
+ * the picture can be remounted at step 0 instead of rewinding.
  */
-export function useTimeline(active: boolean, steps: number[], loop = true) {
+function useSteps(active: boolean, holds: number[]) {
   const reduce = useReducedMotion();
-  const [step, setStep] = useState(0);
-  const key = steps.join(",");
+  const [s, set] = useState({ step: 0, run: 0, leaving: false });
+  const key = holds.join();
   useEffect(() => {
     if (!active || reduce) return;
-    let i = 0;
     let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      timer = setTimeout(() => {
-        i = i + 1;
-        if (i >= steps.length) {
-          if (!loop) return;
-          i = 0;
-        }
-        setStep(i);
-        schedule();
-      }, steps[i]);
+    const start = () => {
+      set((p) => ({ step: 0, run: p.run + 1, leaving: false }));
+      timer = setTimeout(() => next(1), holds[0]);
     };
-    // Restart from the top each time the slide comes on.
-    const start = setTimeout(() => setStep(0), 0);
-    schedule();
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(start);
+    const next = (step: number) => {
+      if (step < holds.length) {
+        set((p) => ({ ...p, step }));
+        timer = setTimeout(() => next(step + 1), holds[step]);
+      } else {
+        set((p) => ({ ...p, leaving: true }));
+        timer = setTimeout(start, FADE);
+      }
     };
+    timer = setTimeout(start, 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, reduce, key, loop]);
-  if (reduce) return steps.length - 1;
-  return active ? step : 0;
+  }, [active, reduce, key]);
+  return reduce ? { step: holds.length - 1, run: 0, leaving: false } : s;
 }
 
-/**
- * Fades and lifts its content in when the slide is active, after `delay` ms.
- * `from` picks the direction it arrives from.
- */
-export function Reveal({
-  active,
-  delay = 0,
-  from = "up",
-  className = "",
-  style,
-  children,
-}: {
-  active: boolean;
-  delay?: number;
-  from?: "up" | "down" | "left" | "right" | "none";
-  className?: string;
-  style?: CSSProperties;
-  children: ReactNode;
-}) {
-  const offset = { up: "translate3d(0,14px,0)", down: "translate3d(0,-14px,0)", left: "translate3d(-18px,0,0)", right: "translate3d(18px,0,0)", none: "none" }[from];
+/** Fades and lifts its content in when the slide is active, after `delay` ms. */
+export function Reveal({ active, delay = 0, className = "", children }: { active: boolean; delay?: number; className?: string; children: ReactNode }) {
   // The slide the deck opens on is active from its first render: wait a frame so it still plays in.
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -120,12 +100,11 @@ export function Reveal({
   const on = active && mounted;
   return (
     <div
-      className={`motion-safe-only ${className}`}
+      className={className}
       style={{
         opacity: on ? 1 : 0,
-        transform: on ? "none" : offset,
-        transition: `opacity 700ms cubic-bezier(0.22,1,0.36,1) ${on ? delay : 0}ms, transform 800ms cubic-bezier(0.22,1,0.36,1) ${on ? delay : 0}ms`,
-        ...style,
+        transform: on ? "none" : "translate3d(0,12px,0)",
+        transition: `opacity 600ms var(--ease-glide) ${on ? delay : 0}ms, transform 700ms var(--ease-glide) ${on ? delay : 0}ms`,
       }}
     >
       {children}
@@ -133,131 +112,166 @@ export function Reveal({
   );
 }
 
+export interface Scene {
+  step: number;
+  /** Lying down (a desktop, a projector) or standing up (a phone). */
+  wide: boolean;
+  /** The picture's height in its own units. Standing up, it grows with the screen. */
+  h: number;
+}
+
+/** Picture widths in SVG units: about one unit per pixel at 1440 px and at 390 px. */
+const WIDE = 1120;
+const TALL = 360;
+
 /**
- * The frame every slide shares: the words on one side (eyebrow, title, a line
- * or two), the moving picture on the other; stacked on a phone. `visual` sits
- * in a fixed 4:3 stage so every slide's picture has the same footprint.
+ * The frame every slide shares: the title and one sentence, then the picture
+ * filling what is left of the screen. On a phone held sideways they sit side
+ * by side.
  */
 export function SlideFrame({
   active,
-  eyebrow,
   title,
   body,
-  visual,
-  aside,
-  tone = "default",
+  holds,
+  wideH = 470,
+  tallH = [380, 540],
+  action,
+  children,
 }: {
   active: boolean;
-  /** Small mono line above the title, e.g. "문제 1" or "기능 · 실시간 재조정". */
-  eyebrow: string;
-  /** One or two short lines. `\n` breaks the line. */
+  /** `\n` is where the line turns on a phone; elsewhere it runs on. */
   title: string;
-  /** One or two plain sentences. */
-  body?: ReactNode;
-  visual: ReactNode;
-  /** Optional small footnote under the body (a key fact, a number). */
-  aside?: ReactNode;
-  /** "problem" tints the eyebrow in signal red; "solution" in lamp amber. */
-  tone?: "default" | "problem" | "solution";
+  body: string;
+  /** How long each step of the picture stays, in ms. */
+  holds: number[];
+  wideH?: number;
+  /** The least and the most height it can use standing up. */
+  tallH?: readonly [number, number];
+  /** What to press, on the last slide. */
+  action?: ReactNode;
+  children: (scene: Scene) => ReactNode;
 }) {
-  const eyebrowColor = tone === "problem" ? C.signal : tone === "solution" ? C.lamp : C.mist;
+  const wide = useMedia("(min-width: 768px) and (min-height: 560px) and (min-aspect-ratio: 1/1)");
+  const { step, run, leaving } = useSteps(active, holds);
+  const [ratio, setRatio] = useState(1);
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setRatio(e.contentRect.height / e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const w = wide ? WIDE : TALL;
+  const h = wide ? wideH : Math.round(Math.min(tallH[1], Math.max(tallH[0], TALL * ratio)));
   return (
-    <div className="mx-auto grid h-full w-full max-w-6xl grid-rows-[auto_1fr] items-center gap-6 px-6 pb-4 pt-2 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:grid-rows-1 md:gap-12 md:px-10">
-      <div className="min-w-0">
-        <Reveal active={active} delay={80}>
-          <p className="font-mono text-[0.6875rem] tracking-[0.28em]" style={{ color: eyebrowColor }}>
-            {eyebrow.toUpperCase()}
-          </p>
+    <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-5 pb-2 pt-3 md:px-8 md:pt-[min(4vh,2.5rem)] [@media(max-height:559px)_and_(min-width:560px)]:flex-row [@media(max-height:559px)_and_(min-width:560px)]:items-center [@media(max-height:559px)_and_(min-width:560px)]:gap-8">
+      <div className="min-w-0 shrink-0 [@media(max-height:559px)_and_(min-width:560px)]:flex-1">
+        <Reveal active={active} delay={60}>
+          <h1 className="font-display text-[1.75rem] leading-[1.25] text-paper !text-balance min-[380px]:text-[2rem] md:text-[2.5rem] lg:text-[2.75rem] [@media(max-height:559px)]:text-2xl">
+            {title.split("\n").map((part, i) => (
+              <Fragment key={part}>
+                {i > 0 && <br className="md:hidden" />}
+                {part}
+              </Fragment>
+            ))}
+          </h1>
         </Reveal>
-        <Reveal active={active} delay={200}>
-          <h2 className="mt-3 whitespace-pre-line font-display text-[1.75rem] leading-[1.15] text-paper sm:text-[2.25rem] md:text-[2.75rem]">{title}</h2>
+        <Reveal active={active} delay={160}>
+          <p className="mt-3 [@media(max-height:600px)_and_(max-width:559px)]:hidden text-base leading-relaxed text-paper-dim md:text-xl [@media(max-height:559px)]:!text-base">{body}</p>
         </Reveal>
-        {body && (
-          <Reveal active={active} delay={380}>
-            <div className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-paper-dim md:mt-5 md:text-base">{body}</div>
-          </Reveal>
-        )}
-        {aside && (
-          <Reveal active={active} delay={560}>
-            <div className="mt-5 max-w-md border-l-2 pl-3 font-mono text-xs leading-relaxed tracking-[0.04em] text-mist" style={{ borderColor: C.rule }}>
-              {aside}
-            </div>
+        {action && (
+          <Reveal active={active} delay={260} className="hidden md:block">
+            {action}
           </Reveal>
         )}
       </div>
-      <Reveal active={active} delay={300} from="none" className="min-w-0">
-        <div className="relative mx-auto aspect-[4/3] w-full max-w-[34rem] overflow-hidden rounded-[4px] border" style={{ background: C.panel, borderColor: C.rule }}>
-          {visual}
+      <Reveal active={active} delay={220} className="mt-6 min-h-0 flex-1 md:mt-9 [@media(max-height:559px)_and_(min-width:560px)]:mt-0 [@media(max-height:559px)_and_(min-width:560px)]:h-full">
+        <div ref={measure} className="relative h-full" style={{ opacity: leaving ? 0 : 1, transition: `opacity ${FADE}ms ease` }}>
+          <svg
+            key={`${run}-${wide}`}
+            viewBox={`0 0 ${w} ${h}`}
+            preserveAspectRatio={wide ? "xMinYMid meet" : "xMidYMid meet"}
+            className="absolute inset-0 block h-full w-full animate-fade select-none overflow-visible [@media(max-height:559px)_and_(min-width:560px)]:overflow-hidden motion-reduce:[&_*]:!transition-none"
+            aria-hidden
+          >
+            {children({ step, wide, h })}
+          </svg>
         </div>
       </Reveal>
+      {action && (
+        <Reveal active={active} delay={300} className="shrink-0 md:hidden">
+          {action}
+        </Reveal>
+      )}
     </div>
   );
 }
 
-/** A task as a small paper card: title, a line of detail, an optional tag at right. */
-export function TaskChip({
-  title,
-  meta,
-  tag,
-  tone = "paper",
-  className = "",
-  style,
-}: {
-  title: string;
-  meta?: string;
-  tag?: ReactNode;
-  /** paper: a planned task. dim: pushed aside. lamp: the one that matters now. signal: in trouble. */
-  tone?: "paper" | "dim" | "lamp" | "signal";
-  className?: string;
-  style?: CSSProperties;
-}) {
-  const bg = tone === "dim" ? "#2a2f33" : "#e9dfc9";
-  const ink = tone === "dim" ? C.mist : "#1d2226";
-  const edge = tone === "lamp" ? C.lamp : tone === "signal" ? C.signal : tone === "dim" ? "#3a3f44" : "#bfb49c";
+const GLIDE = "var(--ease-glide)";
+
+/** Put a group at a point, gliding there when the point changes. */
+export function at(x: number, y: number, ms = 900, { delay = 0, ease = GLIDE, extra = "" }: { delay?: number; ease?: string; extra?: string } = {}): CSSProperties {
+  return { transform: `translate(${x}px, ${y}px) ${extra}`, transition: `transform ${ms}ms ${ease} ${delay}ms` };
+}
+
+/** Shown or not, with a short fade. */
+export function shown(on: boolean, delay = 0, ms = 450): CSSProperties {
+  return { opacity: on ? 1 : 0, transition: `opacity ${ms}ms ease ${on ? delay : 0}ms` };
+}
+
+/** How big things are drawn, lying down and standing up. */
+export const size = (wide: boolean) =>
+  wide ? { line: 36, station: 24, ring: 8, terminal: 54, name: 34, note: 25, above: 48, below: 68 } : { line: 24, station: 15, ring: 5, terminal: 32, name: 23, note: 18, above: 0, below: 0 };
+
+/** A round white station, cut out of the line it sits on. */
+export function Station({ wide, x = 0, y = 0, scale = 1 }: { wide: boolean; x?: number; y?: number; scale?: number }) {
+  const s = size(wide);
+  return <circle cx={x} cy={y} r={s.station * scale} fill={C.paper} stroke={C.ground} strokeWidth={s.ring * scale} />;
+}
+
+/** The square at the end of a line. */
+export function Terminal({ wide, x, y }: { wide: boolean; x: number; y: number }) {
+  const t = size(wide).terminal;
+  return <rect x={x - t / 2} y={y - t / 2} width={t} height={t} rx={t / 5} fill={C.paper} stroke={C.ground} strokeWidth={size(wide).ring} />;
+}
+
+/** The bare line an evening runs along, from its start to `length`. */
+export function Track({ wide, x, y, length }: { wide: boolean; x: number; y: number; length: number }) {
+  const h = size(wide).line * 0.5;
+  return wide ? <rect x={x} y={y - h / 2} width={length} height={h} fill={C.track} /> : <rect x={x - h / 2} y={y} width={h} height={length} fill={C.track} />;
+}
+
+/** A stretch of line in one subject's colour, `length` long from the origin. */
+export function Bar({ wide, length, color, style }: { wide: boolean; length: number; color: string; style?: CSSProperties }) {
+  const h = size(wide).line;
+  return wide ? <rect x={0} y={-h / 2} width={length} height={h} fill={color} style={style} /> : <rect x={-h / 2} y={0} width={h} height={length} fill={color} style={style} />;
+}
+
+/** Two lines of words beside a station: above and below the line, or to its right on a phone. */
+export function Words({ wide, name, note, noteColor = C.mist, style }: { wide: boolean; name: string; note?: string; noteColor?: string; style?: CSSProperties }) {
+  const s = size(wide);
+  const x = wide ? -s.station : s.station + 14;
   return (
-    <div
-      className={`flex items-center justify-between gap-3 rounded-[3px] border-l-4 px-3 py-2 shadow-[0_6px_14px_-8px_rgba(0,0,0,0.8)] ${className}`}
-      style={{ background: bg, color: ink, borderLeftColor: edge, ...style }}
-    >
-      <div className="min-w-0">
-        <p className="truncate text-[0.8125rem] font-medium leading-tight">{title}</p>
-        {meta && <p className="mt-0.5 truncate font-mono text-[0.625rem] tracking-[0.06em] opacity-70">{meta}</p>}
-      </div>
-      {tag && <div className="shrink-0 font-mono text-[0.625rem] tracking-[0.08em]">{tag}</div>}
-    </div>
+    <g style={style}>
+      <text x={x} y={wide ? -s.above : 8} fontSize={s.name} fontWeight={700} fill={C.paper}>
+        {name}
+      </text>
+      {note && (
+        <text x={x} y={wide ? s.below : 32} fontSize={s.note} fontWeight={500} fill={noteColor} className="tabular" style={{ transition: "fill 400ms ease" }}>
+          {note}
+        </text>
+      )}
+    </g>
   );
 }
 
-/** A small label, square-cornered: for factors (중요도, 마감…), states, times. */
-export function Tag({ children, color = C.mist, className = "" }: { children: ReactNode; color?: string; className?: string }) {
+/** One subject on tonight's line: its stretch, its station and its words. */
+export function Stretch({ wide, length, color, name, note, noteColor }: { wide: boolean; length: number; color: string; name: string; note?: string; noteColor?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-[0.625rem] leading-none tracking-[0.08em] ${className}`} style={{ color, borderColor: `${color}66` }}>
-      {children}
-    </span>
-  );
-}
-
-/**
- * The amber-on-black board the carriage and the ticket machine use, for a
- * line of status in a picture ("신호 변경", "22:40 도착" …).
- */
-export function Board({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`rounded-[2px] border px-2.5 py-1.5 font-mono text-[0.6875rem] tracking-[0.12em] ${className}`} style={{ background: "#0b0d0f", borderColor: "#3b3f3c", color: C.amber }}>
-      {children}
-    </div>
-  );
-}
-
-/** A station on the line: a dot, filled once passed, ringed while it's the current one. */
-export function StationDot({ state = "open", size = 12 }: { state?: "done" | "now" | "open" | "moved"; size?: number }) {
-  const fill = state === "done" ? C.lamp : state === "now" ? C.paper : "transparent";
-  const border = state === "open" ? C.haze : state === "moved" ? C.signal : C.lamp;
-  return (
-    <span
-      className="inline-block shrink-0 rounded-full border-2"
-      style={{ width: size, height: size, background: fill, borderColor: border, boxShadow: state === "now" ? `0 0 0 3px ${C.lamp}33` : undefined }}
-      aria-hidden
-    />
+    <>
+      <Bar wide={wide} length={length} color={color} />
+      <Station wide={wide} />
+      <Words wide={wide} name={name} note={note} noteColor={noteColor} />
+    </>
   );
 }

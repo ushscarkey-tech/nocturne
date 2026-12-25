@@ -1,12 +1,22 @@
 # Nocturne
 
-**A planner that doesn't break when your plan does.**
+**Paste what's on the exam, see the day you'll finish.**
 
-Nocturne is an adaptive Todo and study planner. It spreads long tasks across the days before their
-deadlines, builds tonight's route inside your available study time, and quietly re-plans the rest of
-the evening when you start late, finish early, need more time or lose focus. The whole experience
-lives inside a late-night train journey: Route, Stations, Boarding, the Tunnel, Station Stops and a
-Ticket at the Final Station.
+Nocturne is a study planner. You name a goal (an exam, an assignment), its date and everything that
+has to be done before it. The work is spread over the days you have, each evening gets a route of
+stations inside your study hours, and when a night goes wrong (a late start, an early finish, more
+time needed, fading focus) the rest is planned again. You study on a night train: a ticket machine,
+a carriage window with the time left on the glass, stops to rest, and a ticket at the end.
+
+### Design
+
+- `src/app/globals.css` holds the tokens: a night train's green for the ground, station-sign white
+  for words, one sign yellow for the thing to press. One gothic face; size and weight make the
+  hierarchy. No letter-spaced labels, no labels above titles, nothing under 13px.
+- Colour carries meaning. Each goal is a metro line with its own colour (`src/lib/lines.ts`).
+- The monospace belongs to printed things only: tickets, the departure board, the ticket machine.
+- `src/core/goal.ts` reads a pasted scope, makes its tasks and says where a goal stands.
+  `src/core/__tests__/goalToTheEnd.test.ts` rides whole goals night by night to keep the promise honest.
 
 ## Running it
 
@@ -15,9 +25,9 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-With no configuration, Nocturne runs in **demo mode**, saved in your browser's local storage. A first
-visit opens a short guide (`/welcome`): language, name, Service Time and a first task. Sample tasks
-with a week of past journeys can be loaded from the last step or from Settings.
+With no configuration, everything is saved in your browser's local storage. The front page (`/`) is a
+working planner; what is typed there is carried into `/welcome`, which asks when you can study and
+what for. Sample data can be loaded from there. `/intro` is an optional six-slide introduction.
 
 ### Cloud accounts (optional)
 
@@ -71,7 +81,7 @@ npm run build
 ```
 src/core/        Framework-free domain logic (reusable by a future React Native / Expo app)
   types.ts         Task, StudyWindow, StudySession, Line, Journey, Ticket
-  availability.ts  Service Time: weekly windows, one-off additions, blocked exceptions
+  availability.ts  study time: weekly windows, one-off additions, blocked exceptions
   allocate.ts      Long-term allocation across days + feasibility (Route conflict)
   route.ts         Focus-aware ordering and packing of stations into windows
   planner.ts       planToday(): rebuild or retime tonight; explains every Route change
@@ -111,7 +121,7 @@ supabase/        SQL migrations
   and re-chunk the work already on tonight's route (Low focus → stations of 30 minutes at most,
   easy and appealing work first; Sharp → important, hard work first). Only an explicit
   "Optimize route", a task change or "keep going" after finishing early pulls new work in.
-- **Service Time is respected** – boarding before a window opens waits on the platform (or departs
+- **study time is respected** – boarding before a window opens waits on the platform (or departs
   early on request), and a station never runs past the end of its window.
 - **The night ends at 04:00** – the service day rolls over at 04:00, so windows such as 22:00–01:00
   belong to the evening they start on.
@@ -152,7 +162,7 @@ back to a short fade.
 |---|---|
 | Today's schedule | Route |
 | Task session | Station |
-| Available study time | Service Time |
+| Available study time | study time |
 | Deep focus | Tunnel |
 | Break | Station Stop |
 | Rescheduling | Route Adjustment |

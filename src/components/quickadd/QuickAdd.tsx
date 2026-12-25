@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import { create } from "zustand";
 import { useSettledFocus } from "@/lib/hooks";
 import { calibrate } from "@/core/learning";
@@ -10,7 +9,6 @@ import { addDays, serviceDate } from "@/core/time";
 import type { Level, Recurrence } from "@/core/types";
 import { Button } from "@/components/ui/Button";
 import { MinutesInput, Toggle } from "@/components/ui/controls";
-import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { feelPreset, useFeelStep } from "./FeelSheet";
 import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
@@ -25,25 +23,6 @@ export const useQuickAdd = create<{ open: boolean; text: string; show: (text?: s
   show: (text = "") => set({ open: true, text }),
   hide: () => set({ open: false, text: "" }),
 }));
-
-/** Round button above the tab bar. */
-export function QuickAddButton() {
-  const { t } = useI18n();
-  const show = useQuickAdd((s) => s.show);
-  const pathname = usePathname();
-  // The Tonight scene carries its own "+" in the top bar.
-  if (pathname.startsWith("/tonight")) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => show()}
-      aria-label={t("quickadd.open")}
-      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-5 z-30 flex h-13 w-13 items-center justify-center rounded-[4px] border border-rule bg-night-850/90 text-paper shadow-[0_12px_30px_-12px_rgba(0,0,0,0.9)] backdrop-blur transition-colors duration-500 hover:border-lamp/50 md:right-8 lg:hidden"
-    >
-      <Icon name="plus" size={20} />
-    </button>
-  );
-}
 
 type Overrides = Partial<{
   title: string;
@@ -192,7 +171,7 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
           ))}
           <input
             type="date"
-            className="field max-w-40 font-mono text-sm"
+            className="field max-w-40 tabular text-[0.9375rem]"
             value={v.deadline ?? ""}
             min={today}
             onChange={(e) => set({ deadline: e.target.value || null })}
@@ -303,10 +282,10 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
         className="field text-lg"
         aria-label={t("quickadd.placeholder")}
       />
-      {!parsed && <p className="-mt-3 text-xs text-haze">{t("quickadd.example")}</p>}
+      {!parsed && <p className="-mt-3 text-sm text-mist">{t("quickadd.example")}</p>}
 
       {parsed && (
-        <div className="animate-fade">
+        <div>
           <div className="border-b border-rule-soft pb-3">
             <p className="eyebrow">{t("quickadd.task")}</p>
             {editing === "title" ? (
@@ -334,16 +313,16 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
                   aria-expanded={editing === r.field}
                   className="flex min-h-11 w-full items-center justify-between gap-4 text-left"
                 >
-                  <dt className="text-sm text-mist">{r.label}</dt>
-                  <dd className={`text-right text-sm ${r.value === t("quickadd.notSet") ? "text-haze" : "text-paper"}`}>
+                  <dt className="text-[0.9375rem] text-mist">{r.label}</dt>
+                  <dd className={`text-right text-[0.9375rem] ${r.value === t("quickadd.notSet") ? "text-mist" : "text-paper"}`}>
                     {r.value}
                     {unsure.has(r.field) && <UnsureMark label={t("quickadd.check")} />}
                   </dd>
                 </button>
                 {editing === r.field && <div className="animate-rise pb-3 pt-1">{r.editor}</div>}
                 {r.field === "estimate" && calibration && v.estimatedMinutes && (
-                  <div className="mb-2 animate-rise rounded-[4px] border border-rule-soft px-4 py-3">
-                    <p className="text-sm text-paper-dim">
+                  <div className="mb-2 animate-rise rounded-lg bg-night-700 px-4 py-3">
+                    <p className="text-[0.9375rem] text-paper-dim">
                       {calibration.ratio > 1
                         ? t("quickadd.calibrationLonger", { task: calibration.example })
                         : t("quickadd.calibrationShorter", { task: calibration.example })}
@@ -363,7 +342,7 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
                   </div>
                 )}
                 {r.field === "estimate" && own !== null && v.estimatedMinutes !== own && (
-                  <p className="mb-2 text-xs text-haze">
+                  <p className="mb-2 text-sm text-mist">
                     {t("quickadd.yourEstimate")} {fmt.duration(own)} ·{" "}
                     <button type="button" className="underline underline-offset-4" onClick={() => set({ estimatedMinutes: own, userEstimatedMinutes: null })}>
                       {t("quickadd.keep", { min: own })}
@@ -373,20 +352,20 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
               </div>
             ))}
           </dl>
-          <div className="mt-2 flex gap-4 text-xs text-haze">
+          <div className="mt-2 flex gap-4 text-sm text-mist">
             {(hiddenCount > 0 || showAll) && (
-              <button type="button" className="min-h-9 hover:text-mist" onClick={() => setShowAll(!showAll)}>
+              <button type="button" className="min-h-9 hover:text-paper" onClick={() => setShowAll(!showAll)}>
                 {showAll ? t("quickadd.fewer") : `${t("quickadd.more")} · ${hiddenCount}`}
               </button>
             )}
-            <button type="button" className="min-h-9 hover:text-mist" onClick={() => setFullForm(true)}>
+            <button type="button" className="min-h-9 hover:text-paper" onClick={() => setFullForm(true)}>
               {t("quickadd.fullForm")}
             </button>
           </div>
         </div>
       )}
 
-      {parsed && !v.estimatedMinutes && <p className="text-xs text-haze">{t("quickadd.inboxHint")}</p>}
+      {parsed && !v.estimatedMinutes && <p className="text-sm text-mist">{t("quickadd.inboxHint")}</p>}
       <div className="flex justify-end">
         <Button type="submit" variant="primary" disabled={!parsed}>
           {parsed && !v.estimatedMinutes ? t("quickadd.confirmInbox") : t("quickadd.confirm")}
@@ -402,7 +381,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`min-h-9 rounded-[3px] border px-3 text-xs transition-colors ${active ? "border-lamp/60 text-paper" : "border-rule text-mist hover:text-paper"}`}
+      className={`min-h-9 rounded-lg border px-3 text-sm transition-colors ${active ? "border-transparent bg-paper font-medium text-night-950" : "border-transparent bg-night-700 text-paper-dim hover:text-paper"}`}
     >
       {children}
     </button>
@@ -410,5 +389,5 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 }
 
 function UnsureMark({ label }: { label: string }) {
-  return <span className="ml-2 rounded-[3px] border border-lamp/40 px-1.5 py-0.5 align-middle font-mono text-[0.625rem] text-lamp/90">{label}</span>;
+  return <span className="ml-2 rounded bg-lamp px-1.5 py-0.5 align-middle text-xs font-semibold text-night-950">{label}</span>;
 }

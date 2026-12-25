@@ -21,7 +21,8 @@ export type IconName =
   | "check"
   | "spark"
   | "dots"
-  | "arrow";
+  | "arrow"
+  | "flag";
 
 const PATHS: Record<IconName, string> = {
   moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z",
@@ -45,6 +46,7 @@ const PATHS: Record<IconName, string> = {
   spark: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
   dots: "M5 12h.01M12 12h.01M19 12h.01",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  flag: "M6 21V4M6 5h11l-2 3.5L17 12H6",
 };
 
 export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
@@ -55,7 +57,7 @@ export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: numb
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

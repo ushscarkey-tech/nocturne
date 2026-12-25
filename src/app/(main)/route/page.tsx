@@ -48,23 +48,22 @@ export default function RoutePage() {
   const nightOver = journey?.phase === "final";
 
   return (
-    <div className="animate-fade">
+    <div>
       <Link
         href="/tonight"
-        className="inline-flex items-center gap-1 text-sm text-mist hover:text-paper"
+        className="inline-flex items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
       >
         <Icon name="back" size={16} /> {t("shell.tonight")}
       </Link>
 
       <header className="mt-8 flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="eyebrow">{t("route.line")}</p>
-          <h1 className="mt-2 font-display text-5xl leading-none">
+          <h1 className="font-display text-3xl leading-tight">
             {t("route.routeTitle")}
           </h1>
           {summary.departure && summary.arrival && (
-            <p className="mt-4 font-mono text-sm tabular text-paper-dim lg:hidden">
-              {clock(summary.departure)} <span className="text-haze">→</span>{" "}
+            <p className="mt-4 tabular text-[0.9375rem] text-paper-dim lg:hidden">
+              {clock(summary.departure)} <span className="text-mist">→</span>{" "}
               {clock(summary.arrival)}
               <span className="ml-3 text-mist">
                 {t("common.nStations", { n: summary.stations })} ·{" "}
@@ -85,9 +84,9 @@ export default function RoutePage() {
       </header>
 
       {/* Wide screens: the stations at left, the night at a glance at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_23rem] xl:gap-x-24">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-12">
         {items.length === 0 ? (
-          <p className="mt-12 text-sm text-mist">{t("route.noStations")}</p>
+          <p className="mt-12 text-[0.9375rem] text-mist">{t("route.noStations")}</p>
         ) : (
           <div className="mt-10">
             <RouteEditor
@@ -95,22 +94,22 @@ export default function RoutePage() {
               onReorder={reorderRoute}
               onOpen={(item) => setSelectedId(item.session.id)}
             />
-            <p className="mt-6 text-xs leading-relaxed text-haze">
+            <p className="mt-6 text-sm leading-relaxed text-mist">
               {t("route.dragToReorder")}
             </p>
           </div>
         )}
 
         {(summary.departure || (!nightOver && summary.next)) && (
-          <aside className="mt-10 lg:sticky lg:top-16 lg:rounded-[4px] lg:border lg:border-rule-soft lg:bg-night-850/50 lg:p-7">
+          <aside className="mt-10 lg:sticky lg:top-16 lg:rounded-xl lg:bg-night-850 lg:p-7">
             {summary.departure && summary.arrival && (
               <div className="hidden lg:block">
-                <p className="font-mono text-[2.5rem] font-extralight leading-none tabular text-lamp">
+                <p className="tabular text-[2.5rem] font-bold leading-none text-paper">
                   {clock(summary.departure)}
-                  <span className="px-3 text-2xl text-haze">→</span>
+                  <span className="px-3 text-2xl text-mist">→</span>
                   <span className="text-paper">{clock(summary.arrival)}</span>
                 </p>
-                <p className="mt-3 font-mono text-sm tabular text-mist">
+                <p className="mt-3 tabular text-[0.9375rem] text-mist">
                   {t("common.nStations", { n: summary.stations })} ·{" "}
                   {fmt.duration(summary.plannedMinutes)}
                 </p>
@@ -134,9 +133,9 @@ export default function RoutePage() {
         open={optimizing}
         onClose={() => setOptimizing(false)}
         title={t("route.optimizeRoute")}
-        eyebrow={t("route.howAreYouTonight")}
+        note={t("route.howAreYouTonight")}
       >
-        <p className="mb-6 text-sm leading-relaxed text-mist">
+        <p className="mb-6 text-[0.9375rem] leading-relaxed text-mist">
           {t("route.optimizeHelp")}
         </p>
         <FocusPicker
@@ -206,7 +205,7 @@ function StationSheet({
       open
       onClose={onClose}
       title={item.task?.title ?? t("route.station")}
-      eyebrow={`${fmt.station(s.stationName)} · ${clock(s.plannedStart)} · ${fmt.duration(s.plannedMinutes)}`}
+      note={`${fmt.station(s.stationName)} · ${clock(s.plannedStart)} · ${fmt.duration(s.plannedMinutes)}`}
     >
       {editable ? (
         <div className="space-y-8">
@@ -239,7 +238,7 @@ function StationSheet({
               >
                 −5
               </Button>
-              <span className="font-mono text-lg tabular" aria-live="polite">
+              <span className="tabular text-lg" aria-live="polite">
                 {fmt.duration(s.plannedMinutes)}
               </span>
               <Button
@@ -277,7 +276,7 @@ function StationSheet({
                 }}
                 aria-invalid={moveError ? true : undefined}
                 aria-describedby={moveError ? "move-error" : undefined}
-                className="field max-w-36 font-mono text-lg"
+                className="field max-w-36 tabular text-lg"
               />
               <Button
                 variant="secondary"
@@ -289,7 +288,7 @@ function StationSheet({
               </Button>
             </div>
             {moveError && (
-              <p id="move-error" role="alert" className="mt-3 text-sm text-signal">
+              <p id="move-error" role="alert" className="mt-3 text-[0.9375rem] text-signal">
                 {moveMessage[moveError]}
               </p>
             )}
@@ -298,7 +297,7 @@ function StationSheet({
           <div className="flex items-center justify-between border-t border-rule-soft pt-6">
             <Link
               href={taskHref(s.taskId)}
-              className="text-sm text-mist hover:text-paper"
+              className="text-[0.9375rem] text-mist hover:text-paper"
             >
               {t("route.openTask")}
             </Link>
@@ -309,14 +308,14 @@ function StationSheet({
         </div>
       ) : (
         <div className="space-y-6">
-          <p className="text-sm text-mist">
+          <p className="text-[0.9375rem] text-mist">
             {s.status === "active"
               ? t("route.underWay")
               : t("route.completeRecord")}
           </p>
           <Link
             href={taskHref(s.taskId)}
-            className="text-sm text-paper underline decoration-rule underline-offset-4"
+            className="text-[0.9375rem] text-paper underline decoration-rule underline-offset-4"
           >
             {t("route.openTask")}
           </Link>

@@ -1,16 +1,16 @@
 import type source from "../en/insights";
 
 const insights: Partial<Record<keyof typeof source, string>> = {
-  "insights.after": "{at}後",
-  "insights.bestHard": "難しい仕事に最適",
-  "insights.fades": "集中が消える",
-  "insights.learning": "まだ学習中。あと何夜か。",
+  "insights.after": "{at}以降",
+  "insights.bestHard": "難しいことがはかどる時間",
+  "insights.fades": "集中が落ちてくる時間",
+  "insights.learning": "あと数日勉強すると、集中しやすい時間がわかります。",
   "insights.longer": "+{pct}%",
-  "insights.off": "学習はオフです。",
-  "insights.progress": "{total}中{n}",
-  "insights.title": "あなたの集中パターン",
+  "insights.off": "記録からの学習はオフです。",
+  "insights.progress": "{n}/{total}駅",
+  "insights.title": "集中しやすい時間",
   "insights.turnOn": "設定",
-  "insights.underestimated": "実際にはもっと時間がかかる",
+  "insights.underestimated": "予想より時間がかかるもの",
 };
 
 export default insights;

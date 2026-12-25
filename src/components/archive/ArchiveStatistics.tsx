@@ -19,13 +19,13 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
             {t("archive.thisWeek")}
           </h3>
           {change !== null && Number.isFinite(change) && (
-            <span className="font-mono text-xs text-mist tabular">
+            <span className="tabular text-sm text-mist">
               {t("archive.vsLastWeek", { change: `${change >= 0 ? "+" : ""}${Math.round(change * 100)}` })}
             </span>
           )}
         </div>
-        <p className="mt-3 font-mono text-4xl font-light tabular">{fmt.duration(stats.weekFocused)}</p>
-        <p className="text-sm text-mist">{t("archive.focused")}</p>
+        <p className="mt-3 tabular text-4xl font-bold">{fmt.duration(stats.weekFocused)}</p>
+        <p className="text-[0.9375rem] text-mist">{t("archive.focused")}</p>
 
         <div
           className="mt-8 flex h-32 items-end gap-3"
@@ -36,12 +36,12 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
             <div key={d.date} className="flex h-full flex-1 flex-col items-center gap-2">
               <div className="flex h-24 w-full items-end justify-center">
                 <div
-                  className={`w-full max-w-7 rounded-t-sm ${d.date === today ? "bg-lamp/80" : "bg-paper-dim/25"}`}
+                  className={`w-full max-w-7 rounded-t-sm ${d.date === today ? "bg-paper" : "bg-rule"}`}
                   style={{ height: `${Math.max(2, (d.minutes / maxDay) * 100)}%` }}
                   title={fmt.duration(d.minutes)}
                 />
               </div>
-              <span className={`font-mono text-[0.625rem] ${d.date === today ? "text-lamp" : "text-haze"}`}>
+              <span className={`tabular text-sm ${d.date === today ? "font-semibold text-paper" : "text-mist"}`}>
                 {fmt.weekday(d.date).slice(0, 2)}
               </span>
             </div>
@@ -73,7 +73,7 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
             note={stats.averageDelay >= 3 ? t("archive.laterThanPlanned") : stats.averageDelay <= -3 ? t("archive.aheadOfSchedule") : t("archive.arrivals")}
           />
           <Metric label={t("archive.routeChanges")} value={String(stats.routeChanges)} note={t("archive.routeChangesNote")} />
-          <Metric label={t("archive.signal")} value={`${stats.focusMix.sharp}·${stats.focusMix.steady}·${stats.focusMix.low}`} note={t("archive.signalNote")} />
+          <Metric label={t("archive.signal")} value={`${stats.focusMix.sharp} / ${stats.focusMix.steady} / ${stats.focusMix.low}`} note={t("archive.signalNote")} />
         </dl>
       </section>
 
@@ -85,9 +85,9 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
 function Metric({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <div>
-      <dt className="eyebrow text-[0.625rem]">{label}</dt>
-      <dd className="mt-1.5 font-mono text-lg tabular text-paper">{value}</dd>
-      <dd className="mt-0.5 text-xs text-mist">{note}</dd>
+      <dt className="eyebrow text-sm">{label}</dt>
+      <dd className="mt-1.5 tabular text-lg font-semibold text-paper">{value}</dd>
+      <dd className="mt-0.5 text-sm text-mist">{note}</dd>
     </div>
   );
 }

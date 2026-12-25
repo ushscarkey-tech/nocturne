@@ -31,7 +31,7 @@ export function NoticeToast({ placement = "tabs" }: { placement?: "tabs" | "imme
         <div
           key={notice.id}
           role="status"
-          className="pointer-events-auto w-full max-w-md animate-rise rounded-[4px] border border-rule bg-night-850/95 px-5 py-4 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur"
+          className="pointer-events-auto w-full max-w-md animate-rise rounded-lg border border-rule bg-night-850/95 px-5 py-4 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur"
         >
           <div className="flex items-start gap-3">
             <span
@@ -48,7 +48,7 @@ export function NoticeToast({ placement = "tabs" }: { placement?: "tabs" | "imme
                 </p>
               ))}
             </div>
-            <button type="button" onClick={dismiss} className="-m-3 flex h-10 w-10 shrink-0 items-center justify-center text-haze hover:text-paper" aria-label={t("shell.dismiss")}>
+            <button type="button" onClick={dismiss} className="-m-3 flex h-10 w-10 shrink-0 items-center justify-center text-mist hover:text-paper" aria-label={t("shell.dismiss")}>
               <Icon name="close" size={16} />
             </button>
           </div>

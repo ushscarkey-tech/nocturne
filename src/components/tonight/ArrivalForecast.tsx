@@ -20,7 +20,7 @@ export function ArrivalLine({ summary, onOpen, className = "", style }: { summar
   if (dated === 0) return null;
   const ok = summary.late === 0;
   return (
-    <button type="button" onClick={onOpen} className={`group inline-flex min-h-9 items-center gap-2 text-left text-[0.8125rem] ${ok ? "text-[#a9cdb6]" : "text-signal"} ${className}`} style={style}>
+    <button type="button" onClick={onOpen} className={`group inline-flex min-h-9 items-center gap-2 text-left text-sm ${ok ? "text-[#a9cdb6]" : "text-signal"} ${className}`} style={style}>
       {ok ? <CheckMark /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal animate-breathe" aria-hidden />}
       <span className="underline decoration-current/25 underline-offset-4 group-hover:decoration-current/60">
         {ok ? (dated === 1 ? t("scene.arrival.oneOnTime") : t("scene.arrival.allOnTime", { n: dated })) : t("scene.arrival.someLate", { n: summary.late })}
@@ -47,21 +47,21 @@ export function ArrivalSheet({
   const { t, fmt } = useI18n();
   const spare = summary.availableMinutes - summary.neededMinutes;
   return (
-    <Sheet open={open} onClose={onClose} title={t("scene.arrival.title")} eyebrow={t("scene.arrival.eyebrow")}>
-      <p className="text-sm leading-relaxed text-mist">{t("scene.arrival.intro")}</p>
+    <Sheet open={open} onClose={onClose} title={t("scene.arrival.title")} note={t("scene.arrival.eyebrow")}>
+      <p className="text-[0.9375rem] leading-relaxed text-mist">{t("scene.arrival.intro")}</p>
       {summary.neededMinutes > 0 && (
-        <dl className="mt-5 grid grid-cols-3 gap-3 rounded-[4px] border border-rule px-4 py-3 font-mono tabular">
+        <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-night-700 px-4 py-3.5 tabular">
           <Figure label={t("scene.arrival.needed")} value={fmt.duration(summary.neededMinutes)} />
           <Figure label={t("scene.arrival.available")} value={fmt.duration(summary.availableMinutes)} />
           <Figure label={t("scene.arrival.spare")} value={spare >= 0 ? fmt.duration(spare) : `−${fmt.duration(-spare)}`} tone={spare >= 0 ? "ok" : "late"} />
         </dl>
       )}
-      <ul className="mt-6 space-y-4">
+      <ul className="mt-5 divide-y divide-rule-soft [&>li]:py-3">
         {summary.arrivals.map((a) => (
           <Row key={a.task.id} a={a} today={today} />
         ))}
       </ul>
-      <p className="mt-7 border-t border-rule-soft pt-4 text-xs leading-relaxed text-haze">{t("scene.arrival.recalc")}</p>
+      <p className="mt-7 border-t border-rule-soft pt-4 text-sm leading-relaxed text-mist">{t("scene.arrival.recalc")}</p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <ButtonLink href="/service" variant="ghost" size="sm">
           {t("scene.arrival.moreTime")}
@@ -93,25 +93,15 @@ function Row({ a, today }: { a: Arrival; today: DateKey }) {
             ? t("scene.arrival.dayEarly")
             : t("scene.arrival.early", { n: a.slackDays });
   return (
-    <li className="border-l border-rule pl-4">
+    <li>
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate text-paper">{a.task.title}</span>
-        <span className={`shrink-0 text-xs ${late ? "text-signal" : "text-[#a9cdb6]"}`}>{verdict}</span>
+        <span className={`shrink-0 text-sm ${late ? "text-signal" : "text-[#a9cdb6]"}`}>{verdict}</span>
       </div>
-      <p className="mt-0.5 text-xs text-mist">
+      <p className="mt-0.5 text-sm text-mist">
         {a.task.deadline ? t("scene.arrival.due", { day: day(a.task.deadline) }) : t("scene.arrival.noDeadline")}
-        {a.arrives && !late && a.slackDays !== null && <> · {t("scene.arrival.arrives", { day: day(a.arrives) })}</>}
+        {a.arrives && !late && a.slackDays !== null && <>{", "}{t("scene.arrival.arrives", { day: day(a.arrives) })}</>}
       </p>
-      {a.plan.length > 0 && (
-        <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[0.6875rem] tabular text-haze">
-          {a.plan.slice(0, 6).map((d) => (
-            <span key={d.date}>
-              {day(d.date)} {fmt.duration(d.minutes)}
-            </span>
-          ))}
-          {a.plan.length > 6 && <span>…</span>}
-        </p>
-      )}
     </li>
   );
 }
@@ -119,8 +109,8 @@ function Row({ a, today }: { a: Arrival; today: DateKey }) {
 function Figure({ label, value, tone }: { label: string; value: string; tone?: "ok" | "late" }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate text-[0.5625rem] tracking-[0.16em] text-haze">{label.toUpperCase()}</dt>
-      <dd className={`mt-1 truncate text-sm ${tone === "ok" ? "text-[#a9cdb6]" : tone === "late" ? "text-signal" : "text-paper"}`}>{value}</dd>
+      <dt className="text-[0.8125rem] leading-tight text-mist">{label}</dt>
+      <dd className={`mt-1 text-base font-bold ${tone === "ok" ? "text-[#a9cdb6]" : tone === "late" ? "text-signal" : "text-paper"}`}>{value}</dd>
     </div>
   );
 }

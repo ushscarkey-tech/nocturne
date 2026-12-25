@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { End } from "@/components/intro/End";
-import { C } from "@/components/intro/kit";
 import { SLIDES } from "@/components/intro/slides";
+import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import type { Locale } from "@/core/types";
 import { LOCALES, rememberLocale, useI18n } from "@/i18n";
 import { markIntroSeen } from "@/lib/intro";
 import { updateProfile } from "@/state/actions";
@@ -13,10 +15,10 @@ import { useStore } from "@/state/store";
 const TOTAL = SLIDES.length + 1;
 
 const LABEL = {
-  ko: { skip: "건너뛰기", prev: "이전", next: "다음", keys: "← → 넘기기 · F 전체 화면", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
-  en: { skip: "Skip", prev: "Back", next: "Next", keys: "← → to move · F for full screen", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
-  ja: { skip: "スキップ", prev: "前へ", next: "次へ", keys: "← → で移動 · F で全画面", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
-  zh: { skip: "跳过", prev: "上一页", next: "下一页", keys: "← → 翻页 · F 全屏", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
+  ko: { skip: "건너뛰기", prev: "이전", next: "다음", keys: "화살표 키로 넘기고, F 키로 전체 화면을 켜요", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
+  en: { skip: "Skip", prev: "Back", next: "Next", keys: "Arrow keys to move, F for full screen", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
+  ja: { skip: "スキップ", prev: "前へ", next: "次へ", keys: "矢印キーで移動、Fキーで全画面", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
+  zh: { skip: "跳过", prev: "上一页", next: "下一页", keys: "方向键翻页，F 键全屏", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
 } as const;
 
 const slideLabel = (template: string, n: number) => template.replace("{n}", String(n)).replace("{total}", String(TOTAL));
@@ -78,15 +80,15 @@ export default function IntroPage() {
     router.push(d?.profile.onboardedAt ? "/tonight" : "/welcome");
   }
 
-  function setLang(id: (typeof LOCALES)[number]["id"]) {
+  function setLang(id: Locale) {
     rememberLocale(id);
     if (useStore.getState().status === "ready") updateProfile({ locale: id });
   }
 
+  const last = index === TOTAL - 1;
   return (
     <div
-      className="relative flex h-dvh flex-col overflow-hidden"
-      style={{ background: C.night }}
+      className="relative flex h-dvh flex-col overflow-hidden bg-night-900"
       onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
       onTouchEnd={(e) => {
         const t = touch.current;
@@ -97,46 +99,43 @@ export default function IntroPage() {
         if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) go(index + (dx < 0 ? 1 : -1));
       }}
     >
-      {/* Top: the name, the language, a way out. */}
-      <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-5 pt-[env(safe-area-inset-top)] md:px-8">
-        <p className="font-mono text-[0.6875rem] tracking-[0.35em] text-paper-dim">NOCTURNE</p>
-        <div className="flex items-center gap-4">
-          <div className="flex gap-0.5" role="group" aria-label={l.language}>
+      {/* Top: the name, the language, a way out from any slide. */}
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between px-5 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-8 md:pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <p className="text-lg font-extrabold tracking-tight">Nocturne</p>
+        <div className="-mr-3 flex items-center gap-1">
+          <select
+            value={locale}
+            onChange={(e) => setLang(e.target.value as Locale)}
+            aria-label={l.language}
+            className="h-11 rounded-lg bg-transparent px-2 text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
+          >
             {LOCALES.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                onClick={() => setLang(x.id)}
-                aria-pressed={locale === x.id}
-                className={`min-h-8 rounded-[2px] px-1.5 font-mono text-[0.625rem] tracking-[0.12em] transition-colors ${locale === x.id ? "text-paper" : "text-haze hover:text-mist"}`}
-              >
-                {x.id.toUpperCase()}
-              </button>
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
             ))}
-          </div>
-          {index < TOTAL - 1 && (
-            <button type="button" onClick={() => go(TOTAL - 1)} className="min-h-8 text-xs text-mist hover:text-paper">
-              {l.skip}
-            </button>
-          )}
+          </select>
+          <button type="button" onClick={start} className="h-11 rounded-lg px-3 text-[0.9375rem] font-semibold text-paper hover:bg-night-800">
+            {l.skip}
+          </button>
         </div>
       </header>
 
       {/* The slides, stacked; only the current one is shown and running. */}
       <main className="relative min-h-0 flex-1">
-        {[...SLIDES.map((S, i) => ({ S, i })), { S: null, i: SLIDES.length }].map(({ S, i }) => {
+        {[...SLIDES, null].map((S, i) => {
           const active = i === index;
           return (
             <section
               key={i}
               aria-hidden={!active}
+              inert={!active}
               aria-roledescription="slide"
               aria-label={`${i + 1} / ${TOTAL}`}
-              className="absolute inset-0 flex items-center transition-[opacity,transform] duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="absolute inset-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 opacity: active ? 1 : 0,
                 transform: active ? "none" : `translate3d(${i < index ? -28 : 28}px,0,0)`,
-                pointerEvents: active ? "auto" : "none",
                 visibility: Math.abs(i - index) > 1 ? "hidden" : "visible",
               }}
             >
@@ -147,17 +146,23 @@ export default function IntroPage() {
       </main>
 
       {/* Bottom: where we are on the line, and the way on. */}
-      <footer className="relative z-10 shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 md:px-8">
-        <div className="mx-auto flex max-w-6xl items-center gap-4">
-          <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className="grid size-10 shrink-0 place-items-center rounded-[3px] border border-[#2a333d] text-mist transition-colors hover:text-paper disabled:opacity-30" aria-label={l.prev}>
-            ←
+      <footer className="relative z-10 mx-auto w-full max-w-6xl shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-6">
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => go(index - 1)}
+            disabled={index === 0}
+            className="-ml-2 grid size-12 shrink-0 place-items-center rounded-lg text-paper-dim transition-colors hover:bg-night-800 hover:text-paper disabled:pointer-events-none disabled:opacity-30"
+            aria-label={l.prev}
+          >
+            <Icon name="back" size={24} />
           </button>
-          {/* The deck as a line of stations. */}
-          <div className="relative flex h-10 min-w-0 flex-1 items-center">
-            <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2" style={{ background: C.rule }} aria-hidden />
-            <div className="absolute left-0 top-1/2 h-px -translate-y-1/2 transition-[width] duration-700" style={{ width: `${(index / (TOTAL - 1)) * 100}%`, background: C.lamp }} aria-hidden />
-            {/* Out of the tab order (the arrows and keys move the deck), but named for screen readers. */}
-            <div className="relative flex w-full justify-between" role="group" aria-label={l.slides}>
+          {/* The deck as a line of stations, out of the tab order (the arrows and keys move the deck) but named for screen readers. */}
+          <div className="relative h-11 min-w-0 flex-1 md:max-w-sm" role="group" aria-label={l.slides}>
+            <span className="absolute inset-x-3 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-night-700" aria-hidden>
+              <span className="block h-full rounded-full bg-moss-light transition-[width] duration-500" style={{ width: `${(index / (TOTAL - 1)) * 100}%` }} />
+            </span>
+            <div className="relative flex h-full justify-between">
               {Array.from({ length: TOTAL }, (_, i) => (
                 <button
                   key={i}
@@ -166,30 +171,24 @@ export default function IntroPage() {
                   onClick={() => go(i)}
                   aria-label={slideLabel(l.slide, i + 1)}
                   aria-current={i === index ? "step" : undefined}
-                  className="grid size-4 place-items-center"
+                  className="grid w-6 place-items-center"
                 >
                   <span
                     aria-hidden
-                    className="block rounded-full border transition-all duration-500"
-                    style={{
-                      width: i === index ? 10 : 6,
-                      height: i === index ? 10 : 6,
-                      background: i < index ? C.lamp : i === index ? C.paper : C.night,
-                      borderColor: i <= index ? C.lamp : C.haze,
-                    }}
+                    className={`block border-[3px] transition-[width,height,background-color,border-color] duration-300 ${i === TOTAL - 1 ? "rounded-[5px]" : "rounded-full"} ${
+                      i === index ? "size-5 border-night-900 bg-paper" : i < index ? "size-3.5 border-moss-light bg-moss-light" : "size-3.5 border-haze bg-night-900"
+                    }`}
                   />
                 </button>
               ))}
             </div>
           </div>
-          <p className="hidden shrink-0 font-mono text-[0.6875rem] tracking-[0.14em] text-mist tabular sm:block">
-            {String(index + 1).padStart(2, "0")} / {String(TOTAL).padStart(2, "0")}
-          </p>
-          <button type="button" onClick={() => go(index + 1)} disabled={index === TOTAL - 1} className="grid size-10 shrink-0 place-items-center rounded-[3px] border border-[#3b3f3c] bg-[#e4d6b8] text-[#1b1a16] transition-colors hover:bg-[#efe3c8] disabled:opacity-30" aria-label={l.next}>
-            →
-          </button>
+          <p className="hidden flex-1 text-right text-sm text-mist lg:block">{l.keys}</p>
+          {/* On the last slide the thing to press is Start. */}
+          <Button variant="primary" className={`!h-12 md:ml-auto lg:ml-0 ${last ? "invisible" : ""}`} onClick={() => go(index + 1)}>
+            {l.next}
+          </Button>
         </div>
-        <p className="mt-1 hidden text-center font-mono text-[0.625rem] tracking-[0.14em] text-haze md:block">{l.keys}</p>
       </footer>
     </div>
   );

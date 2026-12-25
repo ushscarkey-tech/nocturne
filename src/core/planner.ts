@@ -11,7 +11,7 @@ import { allocate, isRecurring, type Forecast } from "./allocate";
 import { availabilityForDate, breakAfter, clipIntervals, subtractIntervals, type Interval, type Stops } from "./availability";
 import { newId } from "./ids";
 import { chunksFor, packInOrder, packOptimized, type Chunk, type Slot } from "./route";
-import { isClosed, remainingSeconds, remainingWork, sessionsOn, spanOf } from "./sessions";
+import { isClosed, remainingSeconds, sessionsOn, spanOf } from "./sessions";
 import { stationName } from "./stations";
 import { atMinutes, clock, formatHM, roundUp, serviceDate, serviceMinutes } from "./time";
 import { historyNudge, type FocusProfile } from "./learning";
@@ -196,7 +196,7 @@ export function planToday(input: PlanTodayInput, opts: PlanTodayOptions): PlanTo
         }
         const committed = kept
           .filter((s) => s.taskId === id && s.date === today && (s.status === "active" || (s.status === "planned" && s.locked)))
-          .reduce((sum, s) => sum + (s.status === "active" ? remainingWork(s, now) : s.workMinutes), 0);
+          .reduce((sum, s) => sum + s.workMinutes, 0);
         const ceiling = t.recurrence ? t.estimatedMinutes : t.remainingMinutes;
         dayWork[id] = Math.max(0, Math.min(dayWork[id], Math.round(ceiling - committed)));
       }
@@ -328,10 +328,11 @@ export function describeChange(
       if (next) reasons.push(msg("change.lateStart", { at: clock(next.plannedStart) }));
       break;
     case "finish-early":
-      reasons.push(msg("change.finishEarly"));
+      // Nothing left tonight to bring forward: say nothing about it.
+      if (next) reasons.push(msg("change.finishEarly"));
       break;
     case "more-time":
-      reasons.push(msg("change.moreTime"));
+      if (next) reasons.push(msg("change.moreTime"));
       break;
     case "skip":
       reasons.push(msg("change.skip"));

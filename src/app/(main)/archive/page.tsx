@@ -65,16 +65,15 @@ export default function ArchivePage() {
   );
 
   return (
-    <div className="animate-fade">
+    <div>
       <header>
-        <p className="eyebrow">{t("archive.pastJourneys")}</p>
-        <h1 className="mt-2 font-display text-5xl leading-none">
+        <h1 className="font-display text-3xl leading-tight">
           {t("archive.title")}
         </h1>
       </header>
 
       {/* Wide screens: the wallet at left, the numbers open beside it. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-start lg:gap-x-16 xl:gap-x-20">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-start lg:gap-x-12">
         <div>
           {months.length === 0 ? (
             <EmptyWallet />
@@ -86,7 +85,7 @@ export default function ArchivePage() {
             <button
               type="button"
               onClick={() => setStatsOpen(true)}
-              className="flex h-11 items-center gap-3 rounded-[3px] border border-rule px-5 text-sm text-mist transition-colors duration-500 ease-[var(--ease-glide)] hover:border-mist/50 hover:text-paper"
+              className="flex h-11 items-center gap-3 rounded-lg border border-rule px-5 text-[0.9375rem] text-mist transition-colors duration-150 ease-[var(--ease-glide)] hover:border-mist/50 hover:text-paper"
             >
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
                 <path
@@ -98,7 +97,7 @@ export default function ArchivePage() {
                 />
               </svg>
               <span>{t("archive.statistics")}</span>
-              <span className="font-mono text-xs text-haze tabular">
+              <span className="tabular text-sm text-mist">
                 {fmt.duration(stats.weekFocused)}
               </span>
             </button>
@@ -106,7 +105,7 @@ export default function ArchivePage() {
         </div>
 
         <section
-          className="hidden lg:mt-10 lg:block lg:rounded-[4px] lg:border lg:border-rule-soft lg:bg-night-850/40 lg:p-8"
+          className="hidden lg:mt-10 lg:block lg:rounded-xl lg:bg-night-850 lg:p-8"
           aria-label={t("archive.statistics")}
         >
           <h2 className="eyebrow mb-6">{t("archive.statistics")}</h2>
@@ -118,7 +117,6 @@ export default function ArchivePage() {
         open={statsOpen}
         onClose={() => setStatsOpen(false)}
         title={t("archive.statistics")}
-        eyebrow={t("archive.title")}
         wide
       >
         <ArchiveStatistics stats={stats} week={week} today={today} />

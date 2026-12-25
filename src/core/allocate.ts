@@ -13,7 +13,7 @@
  *   shortfall is reported instead of silently producing an impossible plan.
  */
 import { availabilityForDate, breakAfter, capacityOf, clipIntervals, subtractIntervals, type Interval, type Stops } from "./availability";
-import { creditedOn, remainingSeconds, remainingWork, spanOf } from "./sessions";
+import { creditedOn, remainingSeconds, spanOf } from "./sessions";
 import { addDays, dayOfWeek, diffDays, roundTo, roundUp, serviceDate, serviceMinutes } from "./time";
 import type { DateKey, StudySession, StudyWindow, Task } from "./types";
 
@@ -96,7 +96,9 @@ function fixedOn(
     let work = 0;
     if (s.status === "active") {
       blocks.push({ start: nowMin, end: nowMin + remainingSeconds(s, now) / 60 + breakAfter(s.plannedMinutes, stops) });
-      work = remainingWork(s, now);
+      // All of it, not just what is left on the clock: the task is credited only when
+      // the station closes, so the minutes already ridden would be planned twice.
+      work = s.workMinutes;
     } else if (s.status === "planned" && (s.locked || (keepTodayPlan && date === today))) {
       const span = spanOf(s);
       blocks.push({ start: span.start, end: span.end + breakAfter(s.plannedMinutes, stops) });
@@ -176,6 +178,17 @@ export function allocate(input: AllocatorInput): Forecast {
     if (left > 0) unscheduled[t.id] = left;
   }
 
+  // ---- A goal's work in the order it was written ------------------------------
+  // The spread above decides how much of a goal each day takes; which part of it
+  // comes when follows the list (chapter 1 before chapter 6, the review last).
+  const goals = new Map<string, Task[]>();
+  for (const t of byUrgency) {
+    if (t.lineId && t.splittable && (allocatable[t.id] ?? 0) > 0) goals.set(t.lineId, [...(goals.get(t.lineId) ?? []), t]);
+  }
+  for (const group of goals.values()) {
+    if (group.length > 1) inOrder(group.sort((a, b) => a.deadline!.localeCompare(b.deadline!) || a.createdAt.localeCompare(b.createdAt)));
+  }
+
   // ---- Someday work in spare capacity -----------------------------------------
   const someday = [...somedayTasks].sort(
     (a, b) => b.importance - a.importance || a.createdAt.localeCompare(b.createdAt),
@@ -183,6 +196,44 @@ export function allocate(input: AllocatorInput): Forecast {
   for (const t of someday) {
     const left = Math.max(0, t.remainingMinutes - committedTotal(t.id));
     if (left > 0) distribute(t, left, days.slice(0, 7), false, true);
+  }
+
+  /** Deal the days' shares of one goal out again, earliest work first. Loads per day stay as they are. */
+  function inOrder(group: Task[]) {
+    const before = days.map((d) => ({ ...d.allocations }));
+    const left = new Map(group.map((t) => [t.id, days.reduce((sum, d) => sum + (d.allocations[t.id] ?? 0), 0)]));
+    let late = false;
+    for (const d of days) {
+      let share = group.reduce((sum, t) => sum + (d.allocations[t.id] ?? 0), 0);
+      for (const t of group) delete d.allocations[t.id];
+      for (const t of group) {
+        const part = allowedOn(t, d) ? Math.min(share, left.get(t.id)!) : 0;
+        if (part <= 0) continue;
+        d.allocations[t.id] = part;
+        left.set(t.id, left.get(t.id)! - part);
+        share -= part;
+        late ||= d.index > Math.min(deadlineIndex(t), horizon - 1);
+      }
+      late ||= share > 0.5;
+    }
+    // Something would have ended up late or nowhere: keep the first spread.
+    if (late) {
+      days.forEach((d, i) => (d.allocations = before[i]));
+      return;
+    }
+    // A few minutes alone on a day are no station: join them to the task's neighbouring day.
+    for (const t of group) {
+      const on = days.filter((d) => (d.allocations[t.id] ?? 0) > 0);
+      on.forEach((d, i) => {
+        const crumb = d.allocations[t.id] ?? 0;
+        if (on.length < 2 || crumb <= 0 || crumb >= Math.min(20, t.minSessionMinutes)) return;
+        const to = [on[i - 1], on[i + 1]].find((x) => x && (x.allocations[t.id] ?? 0) > 0 && free(x) >= crumb);
+        if (!to) return;
+        delete d.allocations[t.id];
+        d.load -= crumb;
+        give(to, t.id, crumb);
+      });
+    }
   }
 
   function distribute(t: Task, amount: number, range: DayPlan[], tight: boolean, spareOnly = false): number {

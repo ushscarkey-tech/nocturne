@@ -43,26 +43,25 @@ export default function ServicePage() {
   ).reduce((a, b) => a + b, 0);
 
   return (
-    <div className="animate-fade">
+    <div>
       <Link
         href="/tonight"
-        className="inline-flex items-center gap-1 text-sm text-mist hover:text-paper"
+        className="inline-flex items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
       >
         <Icon name="back" size={16} /> {t("shell.tonight")}
       </Link>
       <header className="mt-8">
-        <p className="eyebrow">{t("service.whenYouCanStudy")}</p>
-        <h1 className="mt-2 font-display text-5xl leading-none">
+        <h1 className="font-display text-3xl leading-tight">
           {t("service.title")}
         </h1>
-        <p className="mt-4 max-w-md text-sm leading-relaxed text-mist">
+        <p className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-mist">
           {t("service.weekSummary")}{" "}
           {t("service.nextSevenDays", { min: fmt.duration(weekMinutes) })}
         </p>
       </header>
 
       {/* Wide screens: the week at left, one-off changes at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:gap-x-24">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-12">
         <section className="mt-12" aria-labelledby="weekly-title">
           <div className="flex items-baseline justify-between">
             <h2 id="weekly-title" className="eyebrow">
@@ -73,7 +72,7 @@ export default function ServicePage() {
               onClick={() =>
                 setEditor({ mode: "weekly", days: [1, 2, 3, 4, 5] })
               }
-              className="inline-flex min-h-11 items-center gap-1 text-sm text-mist hover:text-paper"
+              className="inline-flex min-h-11 items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
             >
               <Icon name="plus" size={14} /> {t("service.addWindow")}
             </button>
@@ -85,12 +84,12 @@ export default function ServicePage() {
                 .sort((a, b) => a.startTime.localeCompare(b.startTime));
               return (
                 <li key={day} className="flex items-center gap-4 py-3.5">
-                  <span className="w-12 shrink-0 font-mono text-xs uppercase tracking-widest text-mist">
+                  <span className="w-7 shrink-0 text-mist">
                     {fmt.weekdayOf(day)}
                   </span>
-                  <div className="flex flex-1 flex-wrap gap-2">
+                  <div className="flex flex-1 flex-wrap gap-1.5">
                     {list.length === 0 && (
-                      <span className="text-sm text-haze">
+                      <span className="text-[0.9375rem] text-mist">
                         {t("service.noService")}
                       </span>
                     )}
@@ -101,10 +100,10 @@ export default function ServicePage() {
                         onClick={() =>
                           setEditor({ mode: "weekly", window: w, days: [day] })
                         }
-                        className={`min-h-9 rounded-[3px] border px-3 py-1.5 font-mono text-xs tabular transition-colors ${
+                        className={`min-h-10 rounded-lg px-2.5 tabular text-[0.9375rem] transition-colors ${
                           w.enabled
-                            ? "border-rule text-paper hover:border-mist/50"
-                            : "border-rule-soft text-haze line-through"
+                            ? "bg-night-700 text-paper hover:bg-rule"
+                            : "bg-night-800 text-mist line-through"
                         }`}
                         aria-label={t("service.windowLabel", {
                           day: fmt.weekdayOf(day),
@@ -120,7 +119,7 @@ export default function ServicePage() {
                   <button
                     type="button"
                     onClick={() => setEditor({ mode: "weekly", days: [day] })}
-                    className="-mr-2 flex h-11 w-11 items-center justify-center rounded-[3px] text-haze hover:text-paper"
+                    className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-mist hover:text-paper"
                     aria-label={t("service.addWindowOnDay", {
                       day: fmt.weekdayOf(day),
                     })}
@@ -134,13 +133,13 @@ export default function ServicePage() {
         </section>
 
         <section
-          className="mt-12 lg:rounded-[4px] lg:border lg:border-rule-soft lg:bg-night-850/40 lg:p-6"
+          className="mt-12 lg:rounded-xl lg:bg-night-850 lg:p-6"
           aria-labelledby="exceptions-title"
         >
           <h2 id="exceptions-title" className="eyebrow">
             {t("service.oneOffChanges")}
           </h2>
-          <p className="mt-1 text-xs text-haze">
+          <p className="mt-1 text-sm text-mist">
             {t("service.oneOffDescription")}
           </p>
           <ul className="mt-3 divide-y divide-rule-soft">
@@ -153,11 +152,11 @@ export default function ServicePage() {
                   }
                   className="flex w-full items-center justify-between gap-4 py-3.5 text-left"
                 >
-                  <span className="text-sm text-paper-dim">
+                  <span className="text-[0.9375rem] text-paper-dim">
                     {fmt.longDate(w.specificDate!)}
                   </span>
                   <span
-                    className={`font-mono text-xs tabular ${w.kind === "blocked" ? "text-signal" : "text-lamp"}`}
+                    className={`tabular text-sm ${w.kind === "blocked" ? "text-signal" : "text-paper"}`}
                   >
                     {w.kind === "blocked"
                       ? t("service.noService")
@@ -285,7 +284,7 @@ function WindowEditor({
       : t("service.extraTime");
 
   return (
-    <Sheet open onClose={onClose} title={title} eyebrow={t("service.title")}>
+    <Sheet open onClose={onClose} title={title}>
       <div className="space-y-7">
         {isWeekly ? (
           <div>
@@ -313,7 +312,7 @@ function WindowEditor({
                             : [...days, d],
                       )
                     }
-                    className={`h-10 flex-1 rounded-lg font-mono text-xs transition-colors ${on ? "bg-lamp/15 text-lamp" : "text-haze hover:text-mist"}`}
+                    className={`h-10 flex-1 rounded-lg tabular text-sm transition-colors ${on ? "bg-paper font-semibold text-night-950" : "bg-night-700 text-paper-dim hover:text-paper"}`}
                   >
                     {fmt.weekdayOf(d).slice(0, 2)}
                   </button>
@@ -325,7 +324,7 @@ function WindowEditor({
           <Field label={t("service.date")}>
             <input
               type="date"
-              className="field font-mono"
+              className="field tabular"
               value={date}
               min={today}
               onChange={(e) => setDate(e.target.value)}
@@ -336,7 +335,7 @@ function WindowEditor({
           <Field label={t("service.from")}>
             <input
               type="time"
-              className="field font-mono text-lg"
+              className="field tabular text-lg"
               value={start}
               onChange={(e) => {
                 setStart(e.target.value);
@@ -348,7 +347,7 @@ function WindowEditor({
           <Field label={t("service.until")}>
             <input
               type="time"
-              className="field font-mono text-lg"
+              className="field tabular text-lg"
               value={end}
               onChange={(e) => {
                 setEnd(e.target.value);
@@ -358,7 +357,7 @@ function WindowEditor({
             />
           </Field>
         </div>
-        <p className="-mt-3 text-xs leading-relaxed text-haze">
+        <p className="-mt-3 text-sm leading-relaxed text-mist">
           {t("service.lateNightsNote")}
         </p>
         {w && isWeekly && (
@@ -370,7 +369,7 @@ function WindowEditor({
           />
         )}
         {error && (
-          <p role="alert" className="text-sm text-signal">
+          <p role="alert" className="text-[0.9375rem] text-signal">
             {error}
           </p>
         )}

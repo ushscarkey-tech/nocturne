@@ -118,8 +118,8 @@ export function TaskForm({
                 type="button"
                 onClick={() => set("deadline", q.value)}
                 aria-pressed={active}
-                className={`rounded-[3px] border px-3.5 py-1.5 text-sm transition-colors duration-500 ${
-                  active ? "border-lamp/60 text-paper" : "border-rule text-mist hover:text-paper"
+                className={`rounded-lg border px-3.5 py-1.5 text-[0.9375rem] transition-colors duration-150 ${
+                  active ? "border-transparent bg-paper font-medium text-night-950" : "border-transparent bg-night-700 text-paper-dim hover:text-paper"
                 }`}
               >
                 {q.label}
@@ -129,14 +129,14 @@ export function TaskForm({
         </div>
         <input
           type="date"
-          className="field mt-2 font-mono text-sm"
+          className="field mt-2 tabular text-[0.9375rem]"
           value={d.deadline ?? ""}
           min={today}
           onChange={(e) => set("deadline", e.target.value || null)}
           aria-label={t("tasks.deadline")}
           ref={deadlineRef}
         />
-        {d.deadline && <p className="mt-1 text-xs text-haze">{t("tasks.lastDay", { date: fmt.shortDate(d.deadline) })}</p>}
+        {d.deadline && <p className="mt-1 text-sm text-mist">{t("tasks.lastDay", { date: fmt.shortDate(d.deadline) })}</p>}
       </div>
 
       <div>
@@ -149,16 +149,16 @@ export function TaskForm({
                 key={m}
                 type="button"
                 onClick={() => set("estimatedMinutes", m)}
-                className={`rounded-[3px] px-2.5 py-1 font-mono text-xs transition-colors ${
-                  d.estimatedMinutes === m ? "text-lamp" : "text-haze hover:text-mist"
+                className={`rounded-lg min-h-10 px-3 text-sm transition-colors ${
+                  d.estimatedMinutes === m ? "bg-paper font-medium text-night-950" : "bg-night-700 text-paper-dim hover:text-paper"
                 }`}
               >
-                {m < 60 ? `${m}m` : `${m / 60}h`}
+                {fmt.duration(m)}
               </button>
             ))}
           </div>
         </div>
-        {d.estimatedMinutes === 0 && <p className="mt-1 text-xs text-haze">{t("tasks.withoutEstimate")}</p>}
+        {d.estimatedMinutes === 0 && <p className="mt-1 text-sm text-mist">{t("tasks.withoutEstimate")}</p>}
       </div>
 
       {feel && <InterestSlider value={d.interest} onChange={(v) => set("interest", v)} />}
@@ -168,10 +168,10 @@ export function TaskForm({
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="flex w-full items-center justify-between py-3 text-sm text-mist hover:text-paper"
+          className="flex w-full items-center justify-between py-3 text-[0.9375rem] text-mist hover:text-paper"
         >
           {t("tasks.moreOptions")}
-          <span className={`transition-transform duration-500 ${showMore ? "rotate-45" : ""}`} aria-hidden>
+          <span className={`transition-transform duration-150 ${showMore ? "rotate-45" : ""}`} aria-hidden>
             +
           </span>
         </button>
@@ -194,11 +194,11 @@ export function TaskForm({
               {d.splittable && (
                 <div className="mt-3 grid grid-cols-2 gap-6">
                   <div>
-                    <p className="mb-2 text-xs text-mist">{t("tasks.shortestSession")}</p>
+                    <p className="mb-2 text-sm text-mist">{t("tasks.shortestSession")}</p>
                     <MinutesInput label={t("tasks.shortestSession")} value={d.minSessionMinutes} onChange={(v) => set("minSessionMinutes", Math.max(10, v))} step={5} min={10} max={120} />
                   </div>
                   <div>
-                    <p className="mb-2 text-xs text-mist">{t("tasks.longestSession")}</p>
+                    <p className="mb-2 text-sm text-mist">{t("tasks.longestSession")}</p>
                     <MinutesInput label={t("tasks.longestSession")} value={d.maxSessionMinutes} onChange={(v) => set("maxSessionMinutes", Math.max(15, v))} step={5} min={15} max={180} />
                   </div>
                 </div>
@@ -219,8 +219,8 @@ export function TaskForm({
                         k === "none" ? null : k === "daily" ? { freq: "daily" } : { freq: "weekly", days: weeklyDays.length ? weeklyDays : [dayOfWeek(today)] };
                       set("recurrence", next);
                     }}
-                    className={`rounded-[3px] border px-3.5 py-1.5 text-sm transition-colors ${
-                      recurrenceKind === k ? "border-lamp/60 text-paper" : "border-rule text-mist hover:text-paper"
+                    className={`rounded-lg border px-3.5 py-1.5 text-[0.9375rem] transition-colors ${
+                      recurrenceKind === k ? "border-transparent bg-paper font-medium text-night-950" : "border-transparent bg-night-700 text-paper-dim hover:text-paper"
                     }`}
                   >
                     {k === "none" ? t("tasks.once") : k === "daily" ? t("tasks.daily") : t("tasks.weekly")}
@@ -241,8 +241,8 @@ export function TaskForm({
                           const days = on ? weeklyDays.filter((x) => x !== i) : [...weeklyDays, i].sort();
                           set("recurrence", { freq: "weekly", days: days.length ? days : [i] });
                         }}
-                        className={`h-9 flex-1 rounded-lg font-mono text-xs transition-colors ${
-                          on ? "bg-lamp/15 text-lamp" : "text-haze hover:text-mist"
+                        className={`h-9 flex-1 rounded-lg tabular text-sm transition-colors ${
+                          on ? "bg-paper font-medium text-night-950" : "bg-night-700 text-paper-dim hover:text-paper"
                         }`}
                       >
                         {label.slice(0, 2)}
@@ -279,7 +279,7 @@ export function TaskForm({
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-signal">
+        <p role="alert" className="text-[0.9375rem] text-signal">
           {error}
         </p>
       )}

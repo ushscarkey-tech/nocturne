@@ -72,22 +72,22 @@ export default function ConnectPage() {
       <PlatformScene className="fixed inset-0 -z-10" stationName="NOCTURNE" fade={false} />
       <div className="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(180deg,rgba(4,6,10,0.55)_0%,rgba(4,6,10,0.85)_45%,rgba(4,6,10,0.96)_100%)]" />
       <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12">
-        <p className="animate-enter font-mono text-xs tracking-[0.4em] text-paper-dim">NOCTURNE</p>
+        <p className="animate-enter tabular text-sm text-paper-dim">NOCTURNE</p>
         <h1 className="mt-5 animate-enter font-display text-[2rem] leading-tight" style={{ animationDelay: "120ms" }}>
           {t("auth.connectTitle")}
         </h1>
 
         {step.kind === "loading" || step.kind === "busy" ? (
-          <p className="mt-6 animate-pulse text-sm text-mist">{t("auth.signing")}</p>
+          <p className="mt-6 animate-pulse text-[0.9375rem] text-mist">{t("auth.signing")}</p>
         ) : step.kind === "ask" ? (
           <div className="mt-6 animate-enter" style={{ animationDelay: "240ms" }}>
-            <p className="text-sm leading-relaxed text-mist">{t("auth.connectBody", { client: step.client, host: step.host })}</p>
-            <ul className="mt-5 space-y-2 border-l border-lamp/40 pl-4 text-sm text-paper-dim">
+            <p className="text-[0.9375rem] leading-relaxed text-mist">{t("auth.connectBody", { client: step.client, host: step.host })}</p>
+            <ul className="mt-5 space-y-2 border-l border-lamp/40 pl-4 text-[0.9375rem] text-paper-dim">
               <li>{t("auth.connectCan1")}</li>
               <li>{t("auth.connectCan2")}</li>
               <li>{t("auth.connectCan3")}</li>
             </ul>
-            <p className="mt-5 text-xs leading-relaxed text-haze">{t("auth.connectNote")}</p>
+            <p className="mt-5 text-sm leading-relaxed text-mist">{t("auth.connectNote")}</p>
             <Button variant="primary" size="lg" className="mt-8 w-full" onClick={() => void decide(true)}>
               {t("auth.connectAllow")}
             </Button>
@@ -97,13 +97,13 @@ export default function ConnectPage() {
           </div>
         ) : step.kind === "signin" ? (
           <div className="mt-6 animate-enter" style={{ animationDelay: "240ms" }}>
-            <p className="text-sm leading-relaxed text-mist">{t("auth.connectSignIn")}</p>
-            <Link href={back} className="mt-8 flex min-h-14 w-full items-center justify-center rounded-[3px] bg-paper text-night-950">
+            <p className="text-[0.9375rem] leading-relaxed text-mist">{t("auth.connectSignIn")}</p>
+            <Link href={back} className="mt-8 flex min-h-14 w-full items-center justify-center rounded-lg bg-paper text-night-950">
               {t("auth.signIn")}
             </Link>
           </div>
         ) : (
-          <p role="alert" className="mt-6 text-sm leading-relaxed text-signal">
+          <p role="alert" className="mt-6 text-[0.9375rem] leading-relaxed text-signal">
             {t(step.key)}
           </p>
         )}

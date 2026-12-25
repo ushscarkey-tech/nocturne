@@ -2,33 +2,35 @@
 
 /* ---------------------------------------------------------------------------
  * Nocturne design tokens
- * A late local train, nearly empty: black-blue night, worn green seats,
- * warm fluorescent light, cream text and one restrained lamp-amber accent.
+ * The green of an old night train's seats and paint for the ground, station-sign
+ * white for words, and one sign yellow for the thing to press. Every other
+ * colour means something: a goal has its own line colour (see lib/lines).
+ * One gothic face throughout; size and weight make the hierarchy. The
+ * monospace belongs to printed things only: tickets, the board, the machine.
  * ------------------------------------------------------------------------- */
 @theme {
-  /* An old night train: navy paint, dark green seats, beige panels, warm lamps. */
-  --color-night-950: #05080e;
-  --color-night-900: #080c14;
-  --color-night-850: #0c121c;
-  --color-night-800: #111925;
-  --color-night-700: #19222f;
-  --color-rule: #222d38;
-  --color-rule-soft: #161f29;
-  --color-paper: #efe6d3;
-  --color-paper-dim: #cdc3ae;
-  --color-mist: #8f978f;
-  --color-haze: #5b645e;
-  --color-lamp: #dcae6a;
-  --color-lamp-dim: #a7844f;
-  --color-moss: #2d3d35;
-  --color-moss-light: #5a7466;
-  --color-beige: #c8b796;
+  --color-night-950: #081310;
+  --color-night-900: #0f1f1a;
+  --color-night-850: #152a24;
+  --color-night-800: #1b342d;
+  --color-night-700: #26453c;
+  --color-rule: #35584d;
+  --color-rule-soft: #213c34;
+  --color-paper: #f4f3ec;
+  --color-paper-dim: #d5d9d1;
+  --color-mist: #aebdb4;
+  --color-haze: #8b9d93;
+  --color-lamp: #f3c44c;
+  --color-lamp-dim: #b8923a;
+  --color-moss: #2c4a41;
+  --color-moss-light: #6fa58f;
+  --color-beige: #cfc6ad;
   --color-umber: #5a4535;
-  --color-signal: #c98a7a;
+  --color-signal: #f08c78;
 
   --font-sans: var(--font-inter), var(--font-cjk-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), var(--font-cjk-mono), ui-monospace, "SFMono-Regular", monospace;
-  --font-display: var(--font-instrument), var(--font-cjk-serif), "Iowan Old Style", Georgia, serif;
+  --font-display: var(--font-inter), var(--font-cjk-sans), ui-sans-serif, system-ui, sans-serif;
 
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -156,52 +158,18 @@
 
 :root {
   color-scheme: dark;
-  /* Latin comes from Inter / Instrument Serif / Plex Mono; CJK glyphs fall
-     through to faces chosen for the active language (Han characters differ by
-     locale). Korean: Pretendard beside Inter, a light Noto Serif KR beside
-     Instrument Serif, Plex Sans KR beside Plex Mono. */
-  --font-cjk-sans: "Pretendard Variable", "Pretendard", "IBM Plex Sans KR", "IBM Plex Sans JP", "Noto Sans SC", "Apple SD Gothic Neo", "Hiragino Sans", "PingFang SC";
-  --font-cjk-serif: "Noto Serif KR", "Shippori Mincho", "Noto Serif SC", serif;
-  --font-cjk-mono: "IBM Plex Sans KR", "Pretendard Variable", "IBM Plex Sans JP", "Noto Sans SC";
+  /* Latin comes from Inter; CJK glyphs fall through to a gothic chosen for the
+     active language (Han characters differ by locale). */
+  --font-cjk-sans: "Pretendard Variable", "Pretendard", "IBM Plex Sans JP", "Noto Sans SC", "Apple SD Gothic Neo", "Hiragino Sans", "PingFang SC";
+  --font-cjk-mono: "Pretendard Variable", "IBM Plex Sans JP", "Noto Sans SC";
 }
 :root:lang(ja) {
   --font-cjk-sans: "IBM Plex Sans JP", "Pretendard Variable", "Noto Sans SC", "Hiragino Sans";
-  --font-cjk-serif: "Shippori Mincho", "Noto Serif KR", "Noto Serif SC", serif;
-  --font-cjk-mono: "IBM Plex Sans JP", "IBM Plex Sans KR", "Noto Sans SC";
+  --font-cjk-mono: "IBM Plex Sans JP", "Noto Sans SC";
 }
 :root:lang(zh) {
   --font-cjk-sans: "Noto Sans SC", "Pretendard Variable", "IBM Plex Sans JP", "PingFang SC";
-  --font-cjk-serif: "Noto Serif SC", "Noto Serif KR", "Shippori Mincho", serif;
-  --font-cjk-mono: "Noto Sans SC", "IBM Plex Sans KR", "IBM Plex Sans JP";
-}
-/* The Korean display serif is set light and a little tight, like Instrument Serif. */
-:root:lang(ko) .font-display {
-  font-weight: 300;
-  letter-spacing: -0.03em;
-}
-/* CJK text reads better with a little more room and no letter-spacing tricks. */
-:root:lang(ko) .eyebrow,
-:root:lang(ja) .eyebrow,
-:root:lang(zh) .eyebrow {
-  letter-spacing: 0.08em;
-}
-
-/* The rail and tab labels are tracked capitals in Latin scripts; in CJK they are words. */
-:root:lang(ko) .nav-label,
-:root:lang(ja) .nav-label,
-:root:lang(zh) .nav-label {
-  letter-spacing: 0.06em;
-}
-
-/* Station names are words in Korean, not tracked capitals: give them size. */
-:root:lang(ko) .station-label {
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-}
-@media (min-width: 64rem) {
-  :root:lang(ko) .station-label {
-    font-size: 0.8125rem;
-  }
+  --font-cjk-mono: "Noto Sans SC", "IBM Plex Sans JP";
 }
 
 html {
@@ -210,27 +178,19 @@ html {
 }
 
 body {
-  background:
-    radial-gradient(120% 55% at 50% -10%, rgba(45, 61, 53, 0.32), transparent 60%),
-    radial-gradient(90% 40% at 100% 0%, rgba(40, 52, 80, 0.25), transparent 70%),
-    var(--color-night-900);
-  background-attachment: fixed;
+  background: var(--color-night-900);
   color: var(--color-paper);
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
   min-height: 100dvh;
 }
 
-/* A whisper of film grain over everything. Static and unblended: a moving,
-   blended full-screen layer would cost a repaint of every frame beneath it. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+/* Tracked lettering is for Latin capitals on the printed things; Hangul and
+   Han characters fall apart when spaced. */
+:root:lang(ko) [class*="tracking-["],
+:root:lang(ja) [class*="tracking-["],
+:root:lang(zh) [class*="tracking-["] {
+  letter-spacing: 0;
 }
 
 /* Never break a word in the middle: Korean wraps between words (spaces),
@@ -250,21 +210,24 @@ h1, h2, h3, p {
 }
 
 ::selection {
-  background: rgba(224, 176, 104, 0.3);
+  background: rgba(243, 196, 76, 0.35);
 }
 
 :focus-visible {
-  outline: 1.5px solid var(--color-lamp);
-  outline-offset: 3px;
-  border-radius: 6px;
+  outline: 2px solid var(--color-lamp);
+  outline-offset: 2px;
 }
 
 @layer components {
+  /* Titles: the same gothic, heavy and a little tight. */
+  .font-display {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  /* A plain label above a group of things. Never above a title. */
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+    font-size: 0.875rem;
+    font-weight: 600;
     color: var(--color-mist);
   }
   .tabular {
@@ -272,16 +235,19 @@ h1, h2, h3, p {
   }
   .field {
     width: 100%;
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--color-rule);
-    padding: 0.6rem 0;
+    min-height: 3rem;
+    margin-top: 0.375rem;
+    background: var(--color-night-800);
+    border: 1px solid var(--color-rule);
+    border-radius: 8px;
+    padding: 0.625rem 0.875rem;
     color: var(--color-paper);
-    transition: border-color 300ms var(--ease-glide);
+    transition: border-color 150ms ease;
   }
   .field:focus {
-    outline: none;
-    border-color: var(--color-lamp-dim);
+    outline: 2px solid var(--color-lamp);
+    outline-offset: -1px;
+    border-color: transparent;
   }
   .field::placeholder {
     color: var(--color-haze);
@@ -306,34 +272,35 @@ input[type="range"].rail {
   background: transparent;
 }
 input[type="range"].rail::-webkit-slider-runnable-track {
-  height: 1px;
-  background: linear-gradient(90deg, var(--color-haze), var(--color-lamp-dim));
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-night-700);
 }
 input[type="range"].rail::-moz-range-track {
-  height: 1px;
-  background: linear-gradient(90deg, var(--color-haze), var(--color-lamp-dim));
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-night-700);
 }
 input[type="range"].rail::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -7.5px;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
   border-radius: 999px;
-  background: var(--color-night-900);
-  border: 1.5px solid var(--color-lamp);
-  box-shadow: 0 0 12px rgba(224, 176, 104, 0.35);
+  background: var(--color-lamp);
+  border: 0;
 }
 input[type="range"].rail::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
-  background: var(--color-night-900);
-  border: 1.5px solid var(--color-lamp);
+  background: var(--color-lamp);
+  border: 0;
 }
 
 /* No blur behind sheets: blurring a moving scene costs every frame. */
 dialog::backdrop {
-  background: rgba(3, 5, 10, 0.78);
+  background: rgba(4, 10, 8, 0.72);
 }
 dialog[open]::backdrop {
   animation: fade 600ms var(--ease-glide) both;

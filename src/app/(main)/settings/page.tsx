@@ -52,16 +52,16 @@ export default function SettingsPage() {
   const p = data.profile;
 
   return (
-    <div className="animate-fade">
+    <div>
       <header>
-        <h1 className="font-display text-5xl leading-none">
+        <h1 className="font-display text-3xl">
           {t("settings.title")}
         </h1>
       </header>
 
       {/* Wide screens: preferences at left; learning, account and connections at right. */}
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-16 xl:gap-x-24">
-        <section className="mt-12 space-y-8">
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+        <section className="mt-8 space-y-8">
           <Field label={t("settings.name")}>
             <input
               className="field"
@@ -76,7 +76,7 @@ export default function SettingsPage() {
           </Field>
 
           <div>
-            <p className="eyebrow">{t("settings.language")}</p>
+            <p className="text-lg font-bold">{t("settings.language")}</p>
             <div
               className="mt-3 grid grid-cols-2 gap-2"
               role="radiogroup"
@@ -93,10 +93,10 @@ export default function SettingsPage() {
                     rememberLocale(l.id);
                     updateProfile({ locale: l.id });
                   }}
-                  className={`min-h-11 rounded-[4px] border px-4 text-left text-sm transition-colors ${
+                  className={`min-h-11 rounded-lg border px-4 text-left text-[0.9375rem] transition-colors ${
                     p.locale === l.id
-                      ? "border-lamp/60 text-paper"
-                      : "border-rule text-mist hover:text-paper"
+                      ? "border-transparent bg-paper font-semibold text-night-950"
+                      : "border-transparent bg-night-800 text-paper-dim hover:bg-night-700"
                   }`}
                 >
                   {l.name}
@@ -106,7 +106,7 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <p className="eyebrow">{t("settings.carriage")}</p>
+            <p className="text-lg font-bold">{t("settings.carriage")}</p>
             <div
               className="mt-3 grid grid-cols-2 gap-2"
               role="radiogroup"
@@ -119,10 +119,10 @@ export default function SettingsPage() {
                   role="radio"
                   aria-checked={p.preferredCarriage === c}
                   onClick={() => updateProfile({ preferredCarriage: c })}
-                  className={`min-h-11 rounded-[4px] border px-4 text-left text-sm transition-colors ${
+                  className={`min-h-11 rounded-lg border px-4 text-left text-[0.9375rem] transition-colors ${
                     p.preferredCarriage === c
-                      ? "border-lamp/60 text-paper"
-                      : "border-rule text-mist hover:text-paper"
+                      ? "border-transparent bg-paper font-semibold text-night-950"
+                      : "border-transparent bg-night-800 text-paper-dim hover:bg-night-700"
                   }`}
                 >
                   {t(`settings.carriage.${c}` as MessageKey)}
@@ -131,7 +131,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="divide-y divide-rule-soft border-y border-rule-soft">
+          <div className="divide-y divide-rule-soft">
             <Toggle
               checked={p.shortStops}
               onChange={(v) => updateProfile({ shortStops: v })}
@@ -167,18 +167,18 @@ export default function SettingsPage() {
           </div>
           <Link
             href="/service"
-            className="flex min-h-11 items-center justify-between text-sm text-paper-dim hover:text-paper"
+            className="flex min-h-11 items-center justify-between text-[0.9375rem] text-paper-dim hover:text-paper"
           >
             {t("settings.serviceTime")} <Icon name="chevron" size={16} />
           </Link>
         </section>
 
         <div>
-          <section className="mt-14 lg:mt-12" aria-labelledby="personal-title">
-            <h2 id="personal-title" className="eyebrow">
+          <section className="mt-10 lg:mt-12" aria-labelledby="personal-title">
+            <h2 id="personal-title" className="text-lg font-bold">
               {t("settings.personal")}
             </h2>
-            <div className="mt-3 divide-y divide-rule-soft border-y border-rule-soft">
+            <div className="mt-3 divide-y divide-rule-soft">
               <Toggle
                 checked={p.learnFromSessions}
                 onChange={(v) => updateProfile({ learnFromSessions: v })}
@@ -212,11 +212,11 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          <section className="mt-14" aria-labelledby="account-title">
-            <h2 id="account-title" className="eyebrow">
+          <section className="mt-10" aria-labelledby="account-title">
+            <h2 id="account-title" className="text-lg font-bold">
               {mode === "cloud" ? t("settings.account") : t("settings.demo")}
             </h2>
-            <p className="mt-2 text-sm text-mist">
+            <p className="mt-2 text-[0.9375rem] text-mist">
               {mode === "cloud"
                 ? t("settings.cloudNote")
                 : isCloudConfigured
@@ -270,7 +270,7 @@ export default function SettingsPage() {
               )}
             </div>
             {actionError && (
-              <p role="alert" className="mt-3 text-sm text-signal">
+              <p role="alert" className="mt-3 text-[0.9375rem] text-signal">
                 {actionError}
               </p>
             )}
@@ -280,14 +280,14 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={() => router.push("/intro")}
-              className="mt-6 min-h-11 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
+              className="mt-6 min-h-11 text-[0.9375rem] text-mist underline decoration-rule underline-offset-4 hover:text-paper"
             >
               {t("settings.guide")}
             </button>
             <button
               type="button"
               onClick={() => useGlossary.getState().show()}
-              className="ml-6 mt-6 min-h-11 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
+              className="ml-6 mt-6 min-h-11 text-[0.9375rem] text-mist underline decoration-rule underline-offset-4 hover:text-paper"
             >
               {t("scene.glossary")}
             </button>
@@ -303,9 +303,9 @@ export default function SettingsPage() {
             ? t("settings.confirmReset")
             : t("settings.confirmSample")
         }
-        eyebrow={t("settings.cantUndo")}
+        note={t("settings.cantUndo")}
       >
-        <p className="text-sm leading-relaxed text-mist">
+        <p className="text-[0.9375rem] leading-relaxed text-mist">
           {confirm === "reset"
             ? t("settings.resetBody")
             : t("settings.sampleBody")}
@@ -353,9 +353,9 @@ function BackupData() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="mt-8 rounded-[4px] border border-rule-soft p-4">
-      <p className="eyebrow">{t("settings.backup")}</p>
-      <p className="mt-2 text-sm leading-relaxed text-mist">
+    <div className="mt-8 rounded-xl bg-night-850 p-4">
+      <p className="text-lg font-bold">{t("settings.backup")}</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-mist">
         {t("settings.backupBody")}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -382,7 +382,7 @@ function BackupData() {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-signal">
+        <p role="alert" className="mt-3 text-[0.9375rem] text-signal">
           {error}
         </p>
       )}
@@ -390,9 +390,9 @@ function BackupData() {
         open={pending !== null}
         onClose={() => setPending(null)}
         title={t("settings.confirmImport")}
-        eyebrow={t("settings.cantUndo")}
+        note={t("settings.cantUndo")}
       >
-        <p className="text-sm leading-relaxed text-mist">
+        <p className="text-[0.9375rem] leading-relaxed text-mist">
           {t("settings.importBody", { tasks: pending?.tasks ?? 0 })}
         </p>
         <div className="mt-8 flex justify-end gap-3">
@@ -444,9 +444,9 @@ function InstallApp() {
     manual: "settings.installOther",
   };
   return (
-    <div className="mt-8 rounded-[4px] border border-rule-soft p-4">
-      <p className="eyebrow">{t("settings.install")}</p>
-      <p className="mt-2 text-sm leading-relaxed text-mist">
+    <div className="mt-8 rounded-xl bg-night-850 p-4">
+      <p className="text-lg font-bold">{t("settings.install")}</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-mist">
         {t("settings.installBody")}
       </p>
       {state === "prompt" ? (
@@ -460,7 +460,7 @@ function InstallApp() {
         </Button>
       ) : (
         <p
-          className={`mt-3 text-sm leading-relaxed ${state === "installed" ? "text-lamp/90" : "text-paper-dim"}`}
+          className={`mt-3 text-[0.9375rem] leading-relaxed ${state === "installed" ? "text-lamp/90" : "text-paper-dim"}`}
         >
           {t(how[state])}
         </p>
@@ -475,13 +475,13 @@ function ClaudeConnector() {
   const [copied, setCopied] = useState(false);
   const url = `${MCP_URL}/mcp`;
   return (
-    <div className="mt-8 rounded-[4px] border border-rule-soft p-4">
-      <p className="eyebrow">{t("settings.claude")}</p>
-      <p className="mt-2 text-sm leading-relaxed text-mist">
+    <div className="mt-8 rounded-xl bg-night-850 p-4">
+      <p className="text-lg font-bold">{t("settings.claude")}</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-mist">
         {t("settings.claudeBody")}
       </p>
       <div className="mt-3 flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-lg bg-night-850 px-3 py-2 font-mono text-xs text-paper-dim">
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-night-850 px-3 py-2 tabular text-sm text-paper-dim">
           {url}
         </code>
         <Button

@@ -44,7 +44,7 @@ export function LineForm({
         <input className="field text-lg" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("lines.namePlaceholder")} ref={titleRef} />
       </Field>
       <Field label={t("lines.targetDate")} hint={t("lines.targetDateHint")}>
-        <input type="date" className="field font-mono" value={targetDate} min={serviceDate(new Date())} onChange={(e) => setTargetDate(e.target.value)} />
+        <input type="date" className="field tabular" value={targetDate} min={serviceDate(new Date())} onChange={(e) => setTargetDate(e.target.value)} />
       </Field>
       <Field label={t("lines.notes")}>
         <textarea className="field min-h-16 resize-y" value={description} onChange={(e) => setDescription(e.target.value)} />

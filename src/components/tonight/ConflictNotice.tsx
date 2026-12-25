@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Conflict } from "@/core/allocate";
 import { addDays, serviceDate } from "@/core/time";
-import type { Task } from "@/core/types";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { useNow } from "@/lib/hooks";
@@ -18,28 +17,24 @@ import { useI18n } from "@/i18n";
 /** "Route conflict": not enough Service Time before a deadline. Never hidden, never blaming. */
 export function ConflictNotice({
   conflict,
-  tasks,
 }: {
   conflict: Conflict;
-  tasks: Task[];
 }) {
   const { t, fmt } = useI18n();
   const [open, setOpen] = useState(false);
   const data = useData();
   const now = useNow(60_000);
-  const involved = tasks.filter((t) => conflict.taskIds.includes(t.id));
-
   return (
     <>
       <RescuePlan data={data} now={now} />
       <section
         aria-labelledby="conflict-title"
-        className="mt-6 animate-rise border-l border-signal/60 py-1 pl-5"
+        className="mt-7"
       >
-        <p id="conflict-title" className="eyebrow text-signal">
+        <p id="conflict-title" className="text-lg font-bold text-signal">
           {t("conflict.routeConflict")}
         </p>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-paper-dim">
+        <p className="mt-2 max-w-md text-[0.9375rem] leading-relaxed text-paper-dim">
           {t("conflict.notEnoughTime", {
             date: fmt.shortDate(conflict.deadline),
           })}
@@ -53,15 +48,6 @@ export function ConflictNotice({
             {t("conflict.addStudyTime")}
           </ButtonLink>
         </div>
-        <p className="mt-2 text-xs text-haze">
-          {involved.length}{" "}
-          {t(
-            involved.length === 1
-              ? "conflict.taskSingular"
-              : "conflict.taskPlural",
-          )}{" "}
-          {t("conflict.involved")}
-        </p>
         <ResolveSheet open={open} onClose={() => setOpen(false)} />
       </section>
     </>
@@ -71,21 +57,21 @@ export function ConflictNotice({
 function ConflictFigures({ conflict }: { conflict: Conflict }) {
   const { t, fmt } = useI18n();
   return (
-    <dl className="mt-4 grid max-w-sm grid-cols-3 gap-4 font-mono tabular">
+    <dl className="mt-4 grid max-w-sm grid-cols-3 gap-4 tabular">
       <div>
-        <dt className="eyebrow text-[0.625rem]">{t("conflict.required")}</dt>
+        <dt className="eyebrow text-sm">{t("conflict.required")}</dt>
         <dd className="mt-1 text-paper">
           {fmt.duration(conflict.requiredMinutes)}
         </dd>
       </div>
       <div>
-        <dt className="eyebrow text-[0.625rem]">{t("conflict.available")}</dt>
+        <dt className="eyebrow text-sm">{t("conflict.available")}</dt>
         <dd className="mt-1 text-paper">
           {fmt.duration(conflict.availableMinutes)}
         </dd>
       </div>
       <div>
-        <dt className="eyebrow text-[0.625rem]">{t("conflict.shortfall")}</dt>
+        <dt className="eyebrow text-sm">{t("conflict.shortfall")}</dt>
         <dd className="mt-1 text-signal">
           {fmt.duration(conflict.shortfallMinutes)}
         </dd>
@@ -125,14 +111,14 @@ function ResolveSheet({
       open={open}
       onClose={onClose}
       title={conflict ? t("conflict.resolveTitle") : t("conflict.clearTitle")}
-      eyebrow={t("conflict.eyebrow")}
+      note={t("conflict.eyebrow")}
     >
       {conflict ? (
         <>
           <RescuePlan data={data} now={now} />
           <div className="mt-6" />
           <ConflictFigures conflict={conflict} />
-          <p className="mt-6 text-sm leading-relaxed text-mist">
+          <p className="mt-6 text-[0.9375rem] leading-relaxed text-mist">
             {t("conflict.resolutionNote")}
           </p>
           <ul className="mt-4 divide-y divide-rule-soft">
@@ -145,7 +131,7 @@ function ResolveSheet({
                   >
                     {task.title}
                   </Link>
-                  <span className="shrink-0 font-mono text-xs text-mist tabular">
+                  <span className="shrink-0 tabular text-sm text-mist">
                     {task.deadline
                       ? fmt.relativeDay(today, task.deadline)
                       : t("common.someday")}{" "}
@@ -207,7 +193,7 @@ function ResolveSheet({
         </>
       ) : (
         <>
-          <p className="text-sm leading-relaxed text-mist">
+          <p className="text-[0.9375rem] leading-relaxed text-mist">
             {t("conflict.everythingFits")}
           </p>
           <div className="mt-8 flex justify-end">

@@ -1,40 +1,56 @@
 "use client";
 
 import type { Locale } from "@/core/types";
-import { C, Reveal, useCopy, type SlideProps } from "./kit";
+import { Button } from "@/components/ui/Button";
+import { at, C, shown, size, SlideFrame, Station, Terminal, useCopy, type Scene, type SlideProps } from "./kit";
 
-const COPY: Record<Locale, { eyebrow: string; title: string; body: string; start: string; startSub: string; again: string }> = {
+interface Copy {
+  title: string;
+  body: string;
+  start: string;
+  again: string;
+  today: string;
+  /** Three goals, nearest first, and how the app counts the days to each. */
+  goals: [string, string, string];
+  days: [string, string, string];
+}
+
+const COPY: Record<Locale, Copy> = {
   ko: {
-    eyebrow: "승차 안내",
-    title: "오늘 밤 노선,\n지금 짜 볼까요?",
-    body: "할 일을 넣으면 노선이 됩니다. 계획이 틀어져도 노선이 다시 맞춰요.",
+    title: "어떤 시험을 \n준비하고 있나요?",
+    body: "공부할 수 있는 시간과 시험 범위만 적으면 오늘 할 공부가 정해져요.",
     start: "시작하기",
-    startSub: "공부 시간과 첫 할 일을 정해요",
-    again: "처음부터 다시",
+    again: "처음부터 다시 보기",
+    today: "오늘",
+    goals: ["생명과학 시험", "영어 발표", "수학 기말고사"],
+    days: ["D-6", "D-13", "D-20"],
   },
   en: {
-    eyebrow: "Boarding",
-    title: "Shall we lay out\ntonight's line?",
-    body: "Add what you have to do and it becomes a line. When the plan slips, the line re-plans itself.",
+    title: "What are you studying for?",
+    body: "Enter when you can study and what the exam covers, and today’s work is decided.",
     start: "Get started",
-    startSub: "Set your study hours and a first task",
-    again: "From the top",
+    again: "Watch again",
+    today: "Today",
+    goals: ["Biology exam", "English talk", "Math final"],
+    days: ["6 days left", "13 days left", "20 days left"],
   },
   ja: {
-    eyebrow: "ご乗車案内",
-    title: "今夜の路線、\nいま組んでみますか？",
-    body: "やることを入れると路線になります。計画がずれても、路線が組み直します。",
+    title: "どんな試験の\n準備をしていますか？",
+    body: "勉強できる時間と試験範囲を書けば、今日やることが決まります。",
     start: "はじめる",
-    startSub: "勉強時間と最初のタスクを決めます",
-    again: "最初から",
+    again: "最初から見る",
+    today: "今日",
+    goals: ["生物の試験", "英語の発表", "数学の期末"],
+    days: ["あと6日", "あと13日", "あと20日"],
   },
   zh: {
-    eyebrow: "乘车指南",
-    title: "今晚的线路，\n现在排一下？",
-    body: "放入要做的事，就成了一条线路。计划被打乱时，线路会自己重排。",
+    title: "你在准备什么考试？",
+    body: "填好学习时间和考试范围，就知道今天学什么。",
     start: "开始",
-    startSub: "设定学习时间和第一件事",
     again: "从头再看",
+    today: "今天",
+    goals: ["生物考试", "英语演讲", "数学期末"],
+    days: ["还有6天", "还有13天", "还有20天"],
   },
 };
 
@@ -42,33 +58,85 @@ const COPY: Record<Locale, { eyebrow: string; title: string; body: string; start
 export function End({ active, onStart, onRestart }: SlideProps & { onStart: () => void; onRestart: () => void }) {
   const c = useCopy(COPY);
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col items-center justify-center px-6 text-center">
-      <Reveal active={active} delay={80}>
-        <p className="font-mono text-[0.6875rem] tracking-[0.28em]" style={{ color: C.lamp }}>
-          {c.eyebrow.toUpperCase()}
-        </p>
-      </Reveal>
-      <Reveal active={active} delay={200}>
-        <h2 className="mt-3 whitespace-pre-line font-display text-[2rem] leading-[1.15] text-paper sm:text-[2.75rem]">{c.title}</h2>
-      </Reveal>
-      <Reveal active={active} delay={360}>
-        <p className="mx-auto mt-4 max-w-md text-paper-dim">{c.body}</p>
-      </Reveal>
-      <Reveal active={active} delay={520} className="mt-9 grid w-full max-w-xs">
-        <button
-          type="button"
-          onClick={onStart}
-          className="group flex flex-col items-start rounded-[3px] border border-[#c9b48c] bg-[#e4d6b8] px-4 py-3.5 text-left text-[#1b1a16] transition-colors hover:bg-[#efe3c8]"
-        >
-          <span className="text-[0.9375rem] font-medium">{c.start} →</span>
-          <span className="mt-1 text-xs text-[#4a453a]">{c.startSub}</span>
-        </button>
-      </Reveal>
-      <Reveal active={active} delay={680}>
-        <button type="button" onClick={onRestart} className="mt-6 min-h-10 px-2 font-mono text-[0.6875rem] tracking-[0.2em] text-haze hover:text-mist">
-          ↺ {c.again.toUpperCase()}
-        </button>
-      </Reveal>
-    </div>
+    <SlideFrame
+      active={active}
+      title={c.title}
+      body={c.body}
+      holds={[60, 60000]}
+      wideH={330}
+      tallH={[240, 240]}
+      action={
+        <div className="flex flex-col items-stretch gap-1 pb-1 pt-4 md:flex-row md:items-center md:gap-3 md:pt-7">
+          <Button variant="primary" size="lg" className="md:min-w-48" onClick={onStart}>
+            {c.start}
+          </Button>
+          <Button variant="ghost" size="md" onClick={onRestart}>
+            {c.again}
+          </Button>
+        </div>
+      }
+    >
+      {(scene) => <GoalMap {...scene} c={c} />}
+    </SlideFrame>
+  );
+}
+
+/** Every goal as a line leaving today, each to its own terminal. */
+function GoalMap({ step, wide, c }: Scene & { c: Copy }) {
+  const s = size(wide);
+  const g = wide
+    ? { x: 28, mid: 170, lane: 38, w: 28, off: 116, turn: 130, ends: [420, 600, 780], text: 48, name: 34, note: 25 }
+    : { x: 16, mid: 120, lane: 21, w: 15, off: 78, turn: 56, ends: [128, 182, 222], text: 26, name: 20, note: 18 };
+  const lines = [
+    { color: C.english, y: g.mid, end: g.mid, stops: 2 },
+    { color: C.korean, y: g.mid + g.lane, end: g.mid + g.off, stops: wide ? 3 : 2 },
+    { color: C.math, y: g.mid - g.lane, end: g.mid - g.off, stops: wide ? 4 : 3 },
+  ];
+  const on = step >= 1;
+  return (
+    <>
+      {lines.map((l, i) => {
+        const bend = Math.abs(l.end - l.y);
+        const from = g.turn + bend;
+        const end = g.ends[i];
+        const first = i === 0 ? (wide ? g.turn : 54) : from + (wide ? 10 : 4);
+        return (
+          <g key={l.color}>
+            <path
+              d={`M${g.x} ${l.y}H${g.turn}L${from} ${l.end}H${end}`}
+              fill="none"
+              stroke={l.color}
+              strokeWidth={g.w}
+              strokeLinejoin="round"
+              pathLength={1}
+              strokeDasharray={1}
+              strokeDashoffset={on ? 0 : 1}
+              style={{ transition: `stroke-dashoffset 1500ms var(--ease-glide) ${i * 250}ms` }}
+            />
+            <g style={shown(on, 700 + i * 250)}>
+              {Array.from({ length: l.stops }, (_, n) => (
+                <Station key={n} wide={wide} scale={0.72} x={first + ((end - first) * n) / l.stops} y={l.end} />
+              ))}
+            </g>
+            <g style={shown(on, 1100 + i * 250)}>
+              <Terminal wide={wide} x={end} y={l.end} />
+              <g style={at(end + g.text, l.end, 0)}>
+                <text y={wide ? 0 : -1} fontSize={g.name} fontWeight={700} fill={C.paper}>
+                  {c.goals[i]}
+                </text>
+                <text y={wide ? 34 : 22} fontSize={g.note} fontWeight={500} fill={C.dim} className="tabular">
+                  {c.days[i]}
+                </text>
+              </g>
+            </g>
+          </g>
+        );
+      })}
+      {/* Today, where all of them stop. */}
+      <rect x={g.x - s.station} y={g.mid - g.lane - s.station} width={s.station * 2} height={g.lane * 2 + s.station * 2} rx={s.station} fill={C.paper} stroke={C.ground} strokeWidth={s.ring} />
+      <text x={g.x - s.station} y={g.mid - g.lane - s.station - (wide ? 18 : 12)} fontSize={g.name} fontWeight={700} fill={C.paper}>
+        {c.today}
+      </text>
+    </>
   );
 }

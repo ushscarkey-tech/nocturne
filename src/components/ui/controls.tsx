@@ -34,15 +34,15 @@ export function FocusPicker({
             role="radio"
             aria-checked={checked}
             onClick={() => onChange(o.value)}
-            className={`group rounded-[4px] border text-left transition-all duration-500 ease-[var(--ease-glide)] ${
+            className={`group rounded-lg border text-left transition-colors duration-150 ${
               size === "lg" ? "px-4 py-5" : "px-3 py-3"
-            } ${checked ? "border-lamp/60 bg-lamp/[0.06]" : "border-rule hover:border-mist/40"}`}
+            } ${checked ? "border-lamp bg-lamp/10" : "border-transparent bg-night-800 hover:bg-night-700"}`}
           >
             <span className="mb-2 flex items-end gap-[3px]" aria-hidden>
               {[0, 1, 2].map((i) => (
                 <span
                   key={i}
-                  className={`w-[3px] rounded-full transition-colors duration-500 ${
+                  className={`w-[3px] rounded-full transition-colors duration-150 ${
                     i <= FOCUS_OPTIONS.indexOf(o) ? (checked ? "bg-lamp" : "bg-mist/70") : "bg-rule"
                   }`}
                   style={{ height: 6 + i * 4 }}
@@ -52,7 +52,7 @@ export function FocusPicker({
             <span className={`block ${size === "lg" ? "text-base" : "text-sm"} ${checked ? "text-paper" : "text-paper-dim"}`}>
               {t(o.label)}
             </span>
-            {size === "lg" && <span className="mt-1 block text-xs text-mist">{t(o.hint)}</span>}
+            {size === "lg" && <span className="mt-1 block text-sm text-mist">{t(o.hint)}</span>}
           </button>
         );
       })}
@@ -81,9 +81,9 @@ export function InterestSlider({ value, onChange }: { value: Level; onChange: (v
         aria-valuetext={word}
         className="rail"
       />
-      <div className="flex justify-between text-xs text-mist">
+      <div className="flex justify-between text-sm text-mist">
         <span className={value <= 2 ? "text-paper-dim" : ""}>{t("common.interestLow")}</span>
-        <span className="font-mono text-[0.7rem] tracking-wider text-lamp/80">{word}</span>
+        <span className="text-sm font-medium text-paper">{word}</span>
         <span className={value >= 4 ? "text-paper-dim" : ""}>{t("common.interestHigh")}</span>
       </div>
     </div>
@@ -120,12 +120,12 @@ export function LevelPicker({
             className="flex h-9 flex-1 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.03]"
           >
             <span
-              className={`h-2 w-full max-w-10 rounded-full transition-colors duration-500 ${n <= value ? "bg-lamp/80" : "bg-rule"}`}
+              className={`h-2 w-full max-w-10 rounded-full transition-colors duration-150 ${n <= value ? "bg-paper-dim" : "bg-night-700"}`}
             />
           </button>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-xs text-mist">
+      <div className="mt-1 flex justify-between text-sm text-mist">
         <span>{low}</span>
         <span>{high}</span>
       </div>
@@ -136,9 +136,9 @@ export function LevelPicker({
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block">
-      <span className="eyebrow block">{label}</span>
+      <span className="block text-[0.9375rem] font-medium text-paper-dim">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-haze">{hint}</span>}
+      {hint && <span className="mt-1 block text-sm text-mist">{hint}</span>}
     </label>
   );
 }
@@ -163,17 +163,17 @@ export function Toggle({
       className="flex w-full items-center justify-between gap-4 py-3 text-left"
     >
       <span>
-        <span className="block text-sm text-paper">{label}</span>
-        {description && <span className="block text-xs text-mist">{description}</span>}
+        <span className="block text-[0.9375rem] text-paper">{label}</span>
+        {description && <span className="mt-0.5 block text-sm text-mist">{description}</span>}
       </span>
       <span
-        className={`relative h-6 w-10 shrink-0 rounded-[3px] border transition-colors duration-500 ${
-          checked ? "border-lamp/60 bg-lamp/20" : "border-rule bg-night-800"
+        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-150 ${
+          checked ? "bg-lamp" : "bg-rule"
         }`}
       >
         <span
-          className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-[2px] shadow-[inset_0_-1px_0_rgba(0,0,0,0.3)] transition-all duration-500 ease-[var(--ease-glide)] ${
-            checked ? "left-5 bg-lamp" : "left-1 bg-mist"
+          className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full transition-colors duration-150 ${
+            checked ? "left-6 bg-night-950" : "left-1 bg-paper-dim"
           }`}
         />
       </span>
@@ -203,18 +203,18 @@ export function MinutesInput({
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - step))}
-        className="h-9 w-9 rounded-[3px] border border-rule text-mist transition-colors hover:text-paper"
+        className="h-11 w-11 rounded-lg bg-night-700 text-lg text-paper transition-colors hover:bg-rule"
         aria-label={t("common.decrease", { label })}
       >
         −
       </button>
-      <output className="min-w-20 text-center font-mono text-lg tabular" aria-live="polite">
+      <output className="min-w-20 text-center tabular text-lg" aria-live="polite">
         {fmt.duration(value)}
       </output>
       <button
         type="button"
         onClick={() => onChange(Math.min(max, value + step))}
-        className="h-9 w-9 rounded-[3px] border border-rule text-mist transition-colors hover:text-paper"
+        className="h-11 w-11 rounded-lg bg-night-700 text-lg text-paper transition-colors hover:bg-rule"
         aria-label={t("common.increase", { label })}
       >
         +

@@ -252,14 +252,14 @@ export function BoardingDoors({
       {/* Hanging sign. */}
       <div className={`absolute inset-x-0 top-[max(3.5rem,calc(env(safe-area-inset-top)+2.5rem))] z-10 flex justify-center px-6 transition-opacity duration-700 ${stage === "entering" ? "opacity-0" : ""}`}>
         <div className="w-full max-w-xs rounded-md border border-black/50 bg-[#10151a] px-4 py-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.6)]">
-          <p className="flex items-baseline justify-between font-mono text-[0.625rem] tracking-[0.3em] text-paper/50">
+          <p className="flex items-baseline justify-between font-mono text-[0.75rem] tracking-[0.3em] text-paper/70">
             <span>{t("scene.boarding")}</span>
             <span className="text-lamp/90">{t("scene.platform", { n: face.platform })}</span>
           </p>
           <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-sm tabular text-[#e8c88f]">
             <FlipText text={departure} />
             <span className="truncate text-xs tracking-[0.18em] text-paper/70">{destination}</span>
-            <span className="text-xs text-paper/45">{face.car}</span>
+            <span className="text-xs text-paper/70">{face.car}</span>
           </p>
         </div>
       </div>
@@ -374,7 +374,7 @@ export function BoardingDoors({
       </p>
       <p
         aria-live="polite"
-        className={`absolute inset-x-0 bottom-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.75rem))] text-center font-mono text-[0.625rem] tracking-[0.3em] text-lamp/80 transition-opacity duration-500 ${doorsOpen && !(walk && stage === "entering") ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-x-0 bottom-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.75rem))] text-center font-mono text-[0.75rem] tracking-[0.3em] text-lamp/80 transition-opacity duration-500 ${doorsOpen && !(walk && stage === "entering") ? "opacity-100" : "opacity-0"}`}
       >
         {doorsOpen ? t("scene.doorsOpening").toUpperCase() : ""}
       </p>
@@ -382,9 +382,9 @@ export function BoardingDoors({
       <button
         type="button"
         onClick={skip}
-        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-20 min-h-11 px-3 font-mono text-[0.625rem] tracking-[0.25em] text-haze hover:text-mist"
+        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-20 min-h-11 px-3 font-mono text-[0.75rem] tracking-[0.25em] text-mist hover:text-mist"
       >
-        {t("scene.skip").toUpperCase()}
+        {t("scene.skip")}
       </button>
     </div>
   );

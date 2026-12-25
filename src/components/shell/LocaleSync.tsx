@@ -6,9 +6,8 @@ import { useLocale } from "@/i18n";
 
 /** Each language's own faces (Google Fonts); English needs none beyond the site's. */
 const CJK: Partial<Record<Locale, string>> = {
-  ko: "family=IBM+Plex+Sans+KR:wght@400;500&family=Noto+Serif+KR:wght@300;400",
-  ja: "family=IBM+Plex+Sans+JP:wght@400;500&family=Shippori+Mincho:wght@400;500",
-  zh: "family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400;500",
+  ja: "family=IBM+Plex+Sans+JP:wght@400;500;600;700",
+  zh: "family=Noto+Sans+SC:wght@400;500;600;700",
 };
 
 /**

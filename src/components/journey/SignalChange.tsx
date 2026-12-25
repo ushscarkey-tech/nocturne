@@ -50,12 +50,12 @@ export function SignalChange() {
         className="pointer-events-auto flex max-w-sm flex-col items-center text-center"
         onClick={dismiss}
       >
-        <p className="flex items-center gap-2 rounded-[3px] border border-lamp/25 bg-night-950/85 px-3 py-1 font-mono text-[0.625rem] tracking-[0.3em] text-lamp/90 animate-fade">
+        <p className="flex items-center gap-2 rounded-lg bg-night-950/90 px-3.5 py-1.5 text-[0.9375rem] font-semibold text-paper animate-fade">
           <span className="h-1.5 w-1.5 rounded-full bg-lamp motion-safe-only animate-[led_900ms_steps(1)_3]" aria-hidden />
-          {stage.step === "signal" ? t("scene.signalChange") : t("scene.routeAdjusted").toUpperCase()}
+          {stage.step === "signal" ? t("scene.signalChange") : t("scene.routeAdjusted")}
         </p>
         {stage.step === "note" && (
-          <div className="mt-3 space-y-1 text-sm leading-relaxed text-paper-dim [text-shadow:0_1px_12px_rgba(0,0,0,0.8)]">
+          <div className="mt-3 space-y-1 rounded-lg bg-night-950/80 px-4 py-2.5 text-[0.9375rem] leading-relaxed text-paper-dim">
             {lines.slice(0, 3).map((l, i) => (
               <p key={i} className="animate-rise" style={{ animationDelay: `${i * 180}ms` }}>
                 {l}

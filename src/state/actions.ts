@@ -4,6 +4,7 @@
  * User intents. Each action derives the next dataset with pure functions
  * from `@/core`, then hands it to the store, which persists the diff.
  */
+import { addGoal, addScope, moveGoalDate, type GoalDraft, type ScopeItem } from "@/core/goal";
 import * as engine from "@/core/journey";
 import { newId } from "@/core/ids";
 import * as ops from "@/core/ops";
@@ -183,9 +184,32 @@ export function saveLine(line: Omit<Line, "id" | "userId" | "createdAt"> & { id?
     userId: data.profile.id,
     createdAt: existing?.createdAt ?? iso(new Date()),
   };
+  if (existing && existing.targetDate !== saved.targetDate) {
+    // A new date takes the unfinished work along.
+    const now = new Date();
+    const { data: moved, change } = moveGoalDate(data, saved.id, saved.targetDate, now, serviceDate(now));
+    commit({ ...moved, lines: moved.lines.map((l) => (l.id === saved.id ? saved : l)) }, change);
+    return saved;
+  }
   const lines = existing ? data.lines.map((l) => (l.id === saved.id ? saved : l)) : [...data.lines, saved];
   commit({ ...data, lines });
   return saved;
+}
+
+/** A goal and its whole scope, planned in one go. */
+export function createGoal(goal: GoalDraft): Line {
+  const now = new Date();
+  const { data, change, line } = addGoal(current(), goal, now, serviceDate(now));
+  commit(data, change);
+  return line;
+}
+
+export function addGoalScope(lineId: string, items: ScopeItem[]) {
+  const line = current().lines.find((l) => l.id === lineId);
+  if (!line) return;
+  const now = new Date();
+  const { data, change } = addScope(current(), line, { items, review: null }, now, serviceDate(now));
+  commit(data, change);
 }
 
 export function deleteLine(id: string) {

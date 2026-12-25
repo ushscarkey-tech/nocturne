@@ -23,6 +23,14 @@ describe("Route", () => {
     expect(a).not.toBe(b);
   });
 
+  it("starts every ride with a view, and keeps tunnels apart", () => {
+    for (let seed = 1; seed < 400; seed++) {
+      const tunnels = new Route(seed).between(0, 60000).filter((s) => s.kind === "tunnel");
+      if (tunnels[0]) expect(tunnels[0].start).toBeGreaterThanOrEqual(5000);
+      for (let i = 1; i < tunnels.length; i++) expect(tunnels[i].start - tunnels[i - 1].start).toBeGreaterThanOrEqual(9000);
+    }
+  });
+
   it("a stop ahead overrides whatever was there, and tunnels report their full length", () => {
     const r = new Route(3);
     r.override("station", 5000, 5400);

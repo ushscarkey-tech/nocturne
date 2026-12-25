@@ -54,7 +54,9 @@ export function formatMinutes(locale: Locale, minutes: number): string {
 
 export function translate(locale: Locale, key: string, params?: Params): string {
   const template = DICTIONARIES[locale][key as MessageKey] ?? en[key as MessageKey] ?? key;
-  return fill(template, params, (m) => formatMinutes(locale, m));
+  const text = fill(template, params, (m) => formatMinutes(locale, m));
+  // Counts are written in the plural; English wants "1 station".
+  return locale === "en" && params?.n === 1 ? text.replace(/\b1 (station|stop|day|task|ticket|night)s\b/, "1 $1") : text;
 }
 
 export function makeFormatters(locale: Locale) {
@@ -79,7 +81,8 @@ export function makeFormatters(locale: Locale) {
       if (n === 1) return translate(locale, "common.tomorrow");
       if (n === -1) return translate(locale, "common.yesterday");
       if (n < 0) return translate(locale, "common.overdueDays", { n: -n });
-      if (n < 7) return date(key, { weekday: "short" });
+      // A single 월 or 火 reads as a month or a stray character: say the whole weekday.
+      if (n < 7) return date(key, { weekday: locale === "en" ? "short" : "long" });
       return date(key, { month: "short", day: "numeric" });
     },
   };
@@ -117,14 +120,15 @@ const subscribe = (l: () => void) => {
 };
 
 /** The active language: the traveller's profile once loaded, otherwise the device's. */
-export function useLocale(): Locale {
+/** `server` is the language the exported HTML is written in (the front page is Korean). */
+export function useLocale(server: Locale = "en"): Locale {
   const fromProfile = useStore((s) => s.data?.profile.locale ?? null);
-  const detected = useSyncExternalStore(subscribe, detectLocale, () => "en" as Locale);
+  const detected = useSyncExternalStore(subscribe, detectLocale, () => server);
   return fromProfile ?? detected;
 }
 
-export function useI18n() {
-  const locale = useLocale();
+export function useI18n(server: Locale = "en") {
+  const locale = useLocale(server);
   const t = useCallback((key: MessageKey, params?: Params) => translate(locale, key, params), [locale]);
   /** Render a core Message (route changes etc.). */
   const tm = useCallback((m: Message) => translate(locale, m.key, m.params), [locale]);

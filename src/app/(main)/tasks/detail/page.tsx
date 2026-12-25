@@ -14,6 +14,8 @@ import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
 import { ConfirmFinish } from "@/components/journey/ConfirmFinish";
 import { EstimateNote } from "@/components/tasks/EstimateNote";
 import { useNow } from "@/lib/hooks";
+import { lineColor } from "@/lib/lines";
+import { lineHref } from "@/lib/paths";
 import { useForecast } from "@/lib/use-planner";
 import {
   completeTask,
@@ -53,7 +55,7 @@ function TaskDetail() {
 
   if (!task) {
     return (
-      <div className="animate-fade">
+      <div>
         <BackLink />
         <p className="mt-10 text-mist">{t("tasks.noTaskFound")}</p>
       </div>
@@ -87,37 +89,38 @@ function TaskDetail() {
   const later = schedule.filter((s) => s.date !== today);
 
   return (
-    <div className="animate-fade">
+    <div>
       <BackLink />
 
       {/* Wide screens: the task at left, its schedule and past journeys at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] xl:gap-x-24">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-12">
         <div className="lg:col-start-1 lg:row-start-1">
           <header className="mt-8">
-            <p className="eyebrow">
-              {task.status === "archived"
-                ? t("tasks.archivedStatus")
-                : task.status === "inbox"
-                  ? t("tasks.inbox")
-                  : task.status === "done"
-                    ? t("tasks.completeStatus")
-                    : line
-                      ? line.title
-                      : task.recurrence
-                        ? t("tasks.recurring")
-                        : t("tasks.task")}
-            </p>
-            <h1 className="mt-2 break-words font-display text-4xl leading-tight">
+            <h1 className="break-words font-display text-3xl leading-tight">
               {task.title}
             </h1>
             {task.description && (
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-mist">
+              <p className="mt-3 max-w-lg text-[0.9375rem] leading-relaxed text-mist">
                 {task.description}
+              </p>
+            )}
+            {(line || task.status === "done" || task.status === "archived") && (
+              <p className="mt-2 text-[0.9375rem] text-paper-dim">
+                {task.status === "archived" ? (
+                  t("tasks.archivedStatus")
+                ) : task.status === "done" ? (
+                  t("tasks.completeStatus")
+                ) : (
+                  <Link href={lineHref(line!.id)} className="inline-flex items-center gap-2 hover:text-paper">
+                    <span className="h-1.5 w-5 rounded-full" style={{ background: lineColor(data.lines, line!.id)! }} aria-hidden />
+                    {line!.title}
+                  </Link>
+                )}
               </p>
             )}
           </header>
 
-          <dl className="mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-rule-soft pt-8 sm:grid-cols-4">
+          <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
             <Stat
               label={task.recurrence ? t("tasks.repeats") : t("tasks.deadline")}
             >
@@ -129,7 +132,7 @@ function TaskDetail() {
                   ? `${fmt.shortDate(task.deadline)}`
                   : t("common.someday")}
               {task.deadline && !task.recurrence && (
-                <span className="block text-xs text-mist">
+                <span className="block text-sm text-mist">
                   {fmt.relativeDay(today, task.deadline)}
                 </span>
               )}
@@ -139,14 +142,14 @@ function TaskDetail() {
                 task.recurrence ? t("tasks.eachTime") : t("tasks.estimated")
               }
             >
-              {fmt.duration(task.estimatedMinutes)}
+              {task.estimatedMinutes > 0 ? fmt.duration(task.estimatedMinutes) : t("common.none")}
             </Stat>
-            {!task.recurrence && (
+            {!task.recurrence && completed > 0 && (
               <Stat label={t("tasks.completed")}>
                 {fmt.duration(completed)}
               </Stat>
             )}
-            {!task.recurrence && (
+            {!task.recurrence && completed > 0 && (
               <Stat label={t("tasks.remainingTime")} accent>
                 {fmt.duration(task.remainingMinutes)}
               </Stat>
@@ -154,7 +157,7 @@ function TaskDetail() {
           </dl>
           {progress > 0 && (
             <div
-              className="mt-6 h-px w-full bg-rule"
+              className="mt-6 h-1.5 w-full rounded-full bg-night-700"
               role="progressbar"
               aria-valuenow={Math.round(progress * 100)}
               aria-valuemin={0}
@@ -162,13 +165,18 @@ function TaskDetail() {
               aria-label={t("tasks.progressLabel")}
             >
               <div
-                className="h-px bg-lamp transition-[width] duration-1000"
+                className="h-1.5 rounded-full bg-paper-dim transition-[width] duration-1000"
                 style={{ width: `${progress * 100}%` }}
               />
             </div>
           )}
 
           <div className="mt-8 space-y-4">
+            {task.status === "inbox" && (
+              <Button variant="primary" onClick={() => setEditing(true)}>
+                {t("tasks.needsEstimate")}
+              </Button>
+            )}
             <ConfirmFinish tasks={[task]} compact />
             <EstimateNote taskId={task.id} />
           </div>
@@ -190,21 +198,20 @@ function TaskDetail() {
         <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-8">
           {task.status === "active" && (
             <section
-              className="mt-12 lg:mt-0 lg:rounded-[4px] lg:border lg:border-rule-soft lg:bg-night-850/40 lg:p-6"
+              className="mt-12 lg:mt-0 lg:rounded-xl lg:bg-night-850 lg:p-6"
               aria-labelledby="schedule-title"
             >
-              <h2 id="schedule-title" className="eyebrow">
+              <h2 id="schedule-title" className="text-lg font-bold">
                 {t("tasks.scheduled")}
               </h2>
               {unscheduled > 0 && (
-                <p className="mt-3 text-sm text-signal">
-                  {fmt.duration(unscheduled)} doesn&rsquo;t fit before the
-                  deadline yet.{" "}
+                <p className="mt-3 text-[0.9375rem] text-signal">
+                  {t("tasks.notFitDeadline", { min: unscheduled })}{" "}
                   <Link
                     href="/service"
                     className="underline underline-offset-4"
                   >
-                    Add Service Time
+                    {t("conflict.addStudyTime")}
                   </Link>
                 </p>
               )}
@@ -212,12 +219,12 @@ function TaskDetail() {
                 {tonightStations.map((s) => (
                   <li
                     key={s.id}
-                    className="flex items-center justify-between py-3 text-sm"
+                    className="flex items-center justify-between py-3 text-[0.9375rem]"
                   >
                     <span className="text-paper">
                       {t("tasks.tonight", { at: clock(s.plannedStart) })}
                     </span>
-                    <span className="font-mono text-xs text-mist tabular">
+                    <span className="tabular text-sm text-mist">
                       {fmt.duration(s.plannedMinutes)}
                     </span>
                   </li>
@@ -225,15 +232,15 @@ function TaskDetail() {
                 {later.slice(0, 8).map((s) => (
                   <li
                     key={s.date}
-                    className="flex items-center justify-between py-3 text-sm"
+                    className="flex items-center justify-between py-3 text-[0.9375rem]"
                   >
                     <span className="text-paper-dim">
                       {fmt.relativeDay(today, s.date)}
-                      <span className="ml-2 text-xs text-haze">
+                      <span className="ml-2 text-sm text-mist">
                         {fmt.shortDate(s.date)}
                       </span>
                     </span>
-                    <span className="font-mono text-xs text-mist tabular">
+                    <span className="tabular text-sm text-mist">
                       {fmt.duration(s.minutes)}
                     </span>
                   </li>
@@ -241,7 +248,7 @@ function TaskDetail() {
                 {tonightStations.length === 0 &&
                   later.length === 0 &&
                   unscheduled === 0 && (
-                    <li className="py-3 text-sm text-mist">
+                    <li className="py-3 text-[0.9375rem] text-mist">
                       {t("tasks.nothingScheduled")}
                     </li>
                   )}
@@ -251,25 +258,25 @@ function TaskDetail() {
 
           {history.length > 0 && (
             <section
-              className="mt-12 lg:mt-6 lg:rounded-[4px] lg:border lg:border-rule-soft lg:bg-night-850/40 lg:p-6"
+              className="mt-12 lg:mt-6 lg:rounded-xl lg:bg-night-850 lg:p-6"
               aria-labelledby="history-title"
             >
-              <h2 id="history-title" className="eyebrow">
+              <h2 id="history-title" className="text-lg font-bold">
                 {t("tasks.journeys")}
               </h2>
               <ul className="mt-3 divide-y divide-rule-soft">
                 {history.slice(0, 8).map((s) => (
                   <li
                     key={s.id}
-                    className="flex items-center justify-between py-3 text-sm"
+                    className="flex items-center justify-between py-3 text-[0.9375rem]"
                   >
                     <span className="text-paper-dim">
                       {fmt.shortDate(s.date)}{" "}
-                      <span className="ml-2 text-xs text-haze">
+                      <span className="ml-2 text-sm text-mist">
                         {fmt.station(s.stationName)}
                       </span>
                     </span>
-                    <span className="font-mono text-xs text-mist tabular">
+                    <span className="tabular text-sm text-mist">
                       {fmt.duration(s.completedMinutes)}
                       {s.status === "partial" ? " · " + t("tasks.partial") : ""}
                     </span>
@@ -281,7 +288,7 @@ function TaskDetail() {
         </aside>
 
         {task.status !== "archived" && (
-          <div className="mt-12 flex flex-wrap gap-3 border-t border-rule-soft pt-8 lg:col-start-1 lg:row-start-2 lg:self-start">
+          <div className="mt-10 flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2 lg:self-start">
             <Button variant="secondary" onClick={() => setEditing(true)}>
               {t("tasks.edit")}
             </Button>
@@ -314,7 +321,7 @@ function TaskDetail() {
         open={editing}
         onClose={() => setEditing(false)}
         title={t("tasks.editingTitle")}
-        eyebrow={task.title}
+        note={task.title}
       >
         <TaskForm
           initial={draftFrom(task)}
@@ -333,9 +340,9 @@ function TaskDetail() {
         open={logging}
         onClose={() => setLogging(false)}
         title={t("tasks.logProgress")}
-        eyebrow={t("tasks.logWorkDone")}
+        note={t("tasks.logWorkDone")}
       >
-        <p className="text-sm text-mist">{t("tasks.logHelp")}</p>
+        <p className="text-[0.9375rem] text-mist">{t("tasks.logHelp")}</p>
         <div className="mt-6 flex justify-center">
           <MinutesInput
             label={t("tasks.logLabel")}
@@ -366,9 +373,9 @@ function TaskDetail() {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title={t("tasks.deleteQuestion")}
-        eyebrow={task.title}
+        note={task.title}
       >
-        <p className="text-sm leading-relaxed text-mist">
+        <p className="text-[0.9375rem] leading-relaxed text-mist">
           {t("tasks.deleteInfo")}
         </p>
         <div className="mt-8 flex justify-end gap-3">
@@ -395,7 +402,7 @@ function BackLink() {
   return (
     <Link
       href="/tasks"
-      className="inline-flex items-center gap-1 text-sm text-mist transition-colors hover:text-paper"
+      className="inline-flex items-center gap-1 text-[0.9375rem] text-mist transition-colors hover:text-paper"
     >
       <Icon name="back" size={16} /> {t("tasks.back")}
     </Link>
@@ -413,9 +420,9 @@ function Stat({
 }) {
   return (
     <div>
-      <dt className="eyebrow text-[0.625rem]">{label}</dt>
+      <dt className="eyebrow text-sm">{label}</dt>
       <dd
-        className={`mt-1.5 font-mono text-lg tabular ${accent ? "text-lamp" : "text-paper"}`}
+        className={`mt-1.5 tabular text-lg ${accent ? "font-bold text-paper" : "text-paper"}`}
       >
         {children}
       </dd>
@@ -435,7 +442,7 @@ function Scale({
   const { t } = useI18n();
   return (
     <div>
-      <p className="eyebrow text-[0.625rem]">{label}</p>
+      <p className="eyebrow text-sm">{label}</p>
       <div
         className="mt-2 flex gap-1"
         aria-label={t("common.levelOf", { label, n: value })}
@@ -444,11 +451,11 @@ function Scale({
         {[1, 2, 3, 4, 5].map((n) => (
           <span
             key={n}
-            className={`h-1 flex-1 rounded-full ${n <= value ? "bg-lamp/70" : "bg-rule"}`}
+            className={`h-1 flex-1 rounded-full ${n <= value ? "bg-paper-dim" : "bg-night-700"}`}
           />
         ))}
       </div>
-      {caption && <p className="mt-1.5 text-xs text-mist">{caption}</p>}
+      {caption && <p className="mt-1.5 text-sm text-mist">{caption}</p>}
     </div>
   );
 }

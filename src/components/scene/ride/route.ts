@@ -66,8 +66,12 @@ const LENGTH: Record<SegmentKind, [number, number]> = {
   forest: [420, 1000],
   hills: [500, 1100],
   river: [170, 260],
-  tunnel: [280, 900],
+  tunnel: [280, 700],
 };
+
+/** Metres of open country before the first tunnel (about four minutes), and between tunnels. */
+const FIRST_TUNNEL = 5000;
+const TUNNEL_GAP = 9000;
 
 /** What tends to follow what, as a real line leaves a city and crosses the country. */
 const NEXT: Record<SegmentKind, Partial<Record<SegmentKind, number>>> = {
@@ -111,6 +115,8 @@ export class Route {
   private segs: Segment[] = [];
   private next: () => number;
   private overrides: Override[] = [];
+  /** The first distance the next tunnel may start at. */
+  private tunnelFrom = FIRST_TUNNEL;
 
   constructor(
     readonly seed: number,
@@ -127,6 +133,12 @@ export class Route {
       let kind = pick(NEXT[last.kind], this.next());
       // Never two stations or two tunnels back to back.
       if (kind === last.kind) kind = pick(NEXT[kind], this.next());
+      // A tunnel is a change from the view, not the view: none until the ride is well
+      // under way, and a good stretch of country between two of them.
+      if (kind === "tunnel") {
+        if (last.end < this.tunnelFrom) kind = "fields";
+        else this.tunnelFrom = last.end + TUNNEL_GAP;
+      }
       const [lo, hi] = LENGTH[kind];
       const len = lo + (hi - lo) * this.next();
       this.segs.push({ kind, start: last.end, end: last.end + len, seed: Math.floor(this.next() * 1e9) });

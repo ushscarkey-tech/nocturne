@@ -45,7 +45,7 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
   return (
     <div className="flex h-dvh flex-col overflow-hidden px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
       <header className="flex h-11 items-center justify-end">
-        <Link href="/tonight" className="rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
+        <Link href="/tonight" className="rounded-lg p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
           <Icon name="close" size={18} />
         </Link>
       </header>
@@ -62,30 +62,30 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
           />
         </div>
         <div className="animate-scene-in" style={delay(700)}>
-          <div className="mt-3 rounded-[0.4rem] border border-black/60 bg-[#0b0f13]/95 px-5 py-4">
+          <div className="mt-3 rounded-lg border border-black/60 bg-[#0b0f13]/95 px-5 py-4">
             <div className="flex items-end justify-between">
-              <p className="font-mono text-[0.625rem] tracking-[0.22em] text-haze">{t("scene.arrived")}</p>
-              <p className="font-mono text-[2.6rem] font-extralight leading-none tabular text-[#e8c88f]">
+              <p className="tabular text-sm text-mist">{t("scene.arrived")}</p>
+              <p className="tabular text-[2.6rem] font-bold leading-none text-[#e8c88f]">
                 <FlipText text={s.arrival ? clock(s.arrival) : "--:--"} />
               </p>
             </div>
-            <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-white/[0.06] pt-3.5 font-mono tabular">
+            <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-white/[0.06] pt-3.5 tabular">
               <Figure label={t("journey.focusedTimeLabel")} value={fmt.duration(s.focusedMinutes)} />
               <Figure label={t("journey.stationsLabel")} value={`${s.stationsCompleted}/${s.stationsTotal}`} />
               <Figure label={t("journey.plannedWorkLabel")} value={`${Math.round(s.completionRate * 100)}%`} />
             </dl>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 [&>*]:whitespace-nowrap">
-              <button type="button" onClick={() => setDetails(true)} className="min-h-9 text-xs text-mist underline decoration-rule underline-offset-4 hover:text-paper">
+              <button type="button" onClick={() => setDetails(true)} className="min-h-9 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper">
                 {unfinished.length > 0 ? t("scene.unfinished", { n: unfinished.length }) : t("scene.details")}
               </button>
               {left >= 20 && !ticket && (
                 nothingDue ? (
-                  <span className="text-xs text-haze">{t("journey.nothingDueNow")}</span>
+                  <span className="text-sm text-mist">{t("journey.nothingDueNow")}</span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setNothingDue(!continueService())}
-                    className="min-h-9 text-right text-xs text-mist underline decoration-rule underline-offset-4 hover:text-paper"
+                    className="min-h-9 text-right text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
                   >
                     {t("journey.serviceTimeLeft", { duration: fmt.duration(left) })}
                   </button>
@@ -120,15 +120,15 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
         )}
       </div>
 
-      <Sheet open={details} onClose={() => setDetails(false)} title={t("journey.tonightJourney")} eyebrow={t("scene.finalStation")}>
+      <Sheet open={details} onClose={() => setDetails(false)} title={t("journey.tonightJourney")} note={t("scene.finalStation")}>
         <ul className="space-y-2.5 text-sm">
           <li className="flex justify-between">
             <span className="text-mist">{t("journey.routeChangesLabel")}</span>
-            <span className="font-mono tabular text-paper-dim">{journey.routeChanges}</span>
+            <span className="tabular text-paper-dim">{journey.routeChanges}</span>
           </li>
           <li className="flex justify-between gap-6">
             <span className="text-mist">{t("journey.timingLabel")}</span>
-            <span className="text-right font-mono tabular text-paper-dim">
+            <span className="text-right tabular text-paper-dim">
               {unfinished.length > 0 && s.delayMinutes <= 2
                 ? t("journey.endedEarly")
                 : Math.abs(s.delayMinutes) < 3
@@ -152,7 +152,7 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
               {unfinished.map((task) => (
                 <li key={task.id} className="flex justify-between gap-4">
                   <span className="truncate text-paper-dim">{task.title}</span>
-                  <span className="shrink-0 font-mono text-xs text-mist tabular">{t("journey.durationLeft", { duration: fmt.duration(task.remainingMinutes) })}</span>
+                  <span className="shrink-0 tabular text-sm text-mist">{t("journey.durationLeft", { duration: fmt.duration(task.remainingMinutes) })}</span>
                 </li>
               ))}
             </ul>
@@ -168,7 +168,7 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate font-mono text-[0.5625rem] tracking-[0.18em] text-haze">{label.toUpperCase()}</dt>
+      <dt className="truncate tabular text-[0.75rem] text-mist">{label}</dt>
       <dd className="mt-1 truncate text-lg text-paper">{value}</dd>
     </div>
   );
@@ -261,22 +261,22 @@ function JourneyTicketPrinter({ data, journey, onClose }: { data: NocturneData; 
   return (
     <div className="fixed inset-0 z-40 flex flex-col items-center bg-night-950/85 px-6 pt-[max(1rem,env(safe-area-inset-top))] animate-fade" role="dialog" aria-label={t("scene.journeyRecord")}>
       <div className="flex w-full max-w-md justify-end">
-        <button type="button" onClick={onClose} className={`rounded-[3px] p-2 text-mist hover:text-paper ${stage === "printing" || stage === "opening" ? "invisible" : ""}`} aria-label={t("shell.close")}>
+        <button type="button" onClick={onClose} className={`rounded-lg p-2 text-mist hover:text-paper ${stage === "printing" || stage === "opening" ? "invisible" : ""}`} aria-label={t("shell.close")}>
           <Icon name="close" size={18} />
         </button>
       </div>
       {/* A slim printer under the station clock. */}
       <div className="mt-2 w-full max-w-[21rem] animate-rise overflow-hidden rounded-[7px] border border-[#877e69] bg-[linear-gradient(180deg,#d8cfb8,#bdb196)] px-4 pb-3 pt-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_30px_60px_-30px_rgba(0,0,0,0.9)]">
-        <div className="-mx-4 flex items-center justify-between border-b-2 border-[#8c2f25] bg-[#1e2c44] px-4 py-2 font-mono text-[0.5625rem] tracking-[0.3em] text-[#d9dde4]">
+        <div className="-mx-4 flex items-center justify-between border-b-2 border-[#8c2f25] bg-[#1e2c44] px-4 py-2 tabular text-[0.75rem] text-[#d9dde4]">
           <span>NOCTURNE</span>
           <span className="flex items-center gap-1.5">
             {t("scene.journeyRecord")}
             <span className={`h-1.5 w-1.5 rounded-full ${stage === "printing" ? "bg-[#5fd37a] shadow-[0_0_6px_rgba(95,211,122,0.9)]" : "bg-[#3a3f44]"}`} aria-hidden />
           </span>
         </div>
-        <div className="relative mx-auto mt-3 h-3 w-[86%] rounded-[2px] border border-[#7a715d] bg-[#0b0b0a] shadow-[inset_0_3px_4px_rgba(0,0,0,0.95),0_1px_0_rgba(255,255,255,0.5)]">
+        <div className="relative mx-auto mt-3 h-3 w-[86%] rounded-lg border border-[#7a715d] bg-[#0b0b0a] shadow-[inset_0_3px_4px_rgba(0,0,0,0.95),0_1px_0_rgba(255,255,255,0.5)]">
           <span
-            className={`absolute inset-x-2 -bottom-1 h-3 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(224,176,104,0.55),transparent)] blur-[3px] transition-opacity duration-700 ${stage === "printing" ? "opacity-100" : "opacity-0"}`}
+            className={`absolute inset-x-2 -bottom-1 h-3 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(224,176,104,0.55),transparent)] blur-[3px] transition-opacity duration-150 ${stage === "printing" ? "opacity-100" : "opacity-0"}`}
             aria-hidden
           />
         </div>
@@ -311,8 +311,8 @@ function JourneyTicketPrinter({ data, journey, onClose }: { data: NocturneData; 
         </div>
       </div>
 
-      <div className={`w-full max-w-md pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-opacity duration-700 ${stage === "printed" ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-        <p className="mb-3 text-center text-xs text-mist">
+      <div className={`w-full max-w-md pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-opacity duration-150 ${stage === "printed" ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+        <p className="mb-3 text-center text-sm text-mist">
           <span className="motion-safe-only inline-block animate-hint">↓</span> {t("scene.keepHint")}
         </p>
         <Button variant="primary" size="lg" className="w-full" onClick={keep} tabIndex={stage === "printed" ? 0 : -1}>

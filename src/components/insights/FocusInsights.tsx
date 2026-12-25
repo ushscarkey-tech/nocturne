@@ -22,7 +22,7 @@ export function FocusInsights() {
         <h2 id="insights-title" className="eyebrow">
           {t("insights.title")}
         </h2>
-        <p className="mt-3 text-sm text-mist">
+        <p className="mt-3 text-[0.9375rem] text-mist">
           {t("insights.off")}{" "}
           <Link href="/settings" className="underline decoration-rule underline-offset-4 hover:text-paper">
             {t("insights.turnOn")}
@@ -49,13 +49,13 @@ export function FocusInsights() {
       </h2>
       {!profile.ready || rows.length === 0 ? (
         <div className="mt-3">
-          <p className="text-sm text-mist">{t("insights.learning")}</p>
+          <p className="text-[0.9375rem] text-mist">{t("insights.learning")}</p>
           {!profile.ready && (
             <div className="mt-3 flex items-center gap-3">
-              <div className="h-px w-32 bg-rule" aria-hidden>
-                <div className="h-px bg-moss-light" style={{ width: `${Math.min(100, (profile.sessions / MIN_PATTERN_SESSIONS) * 100)}%` }} />
+              <div className="h-1.5 w-32 rounded-full bg-night-700" aria-hidden>
+                <div className="h-1.5 rounded-full bg-moss-light" style={{ width: `${Math.min(100, (profile.sessions / MIN_PATTERN_SESSIONS) * 100)}%` }} />
               </div>
-              <span className="font-mono text-xs text-haze tabular">
+              <span className="tabular text-sm text-mist">
                 {t("insights.progress", { n: Math.min(profile.sessions, MIN_PATTERN_SESSIONS), total: MIN_PATTERN_SESSIONS })}
               </span>
             </div>
@@ -65,8 +65,8 @@ export function FocusInsights() {
         <dl className="mt-4 divide-y divide-rule-soft">
           {rows.map((r) => (
             <div key={r.label + r.value} className="flex items-baseline justify-between gap-6 py-3">
-              <dt className="text-sm text-mist">{r.label}</dt>
-              <dd className="truncate text-right font-mono text-sm text-paper tabular">{r.value}</dd>
+              <dt className="text-[0.9375rem] text-mist">{r.label}</dt>
+              <dd className="truncate text-right tabular text-[0.9375rem] text-paper">{r.value}</dd>
             </div>
           ))}
         </dl>

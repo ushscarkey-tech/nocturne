@@ -249,7 +249,6 @@ function NoService() {
   const { t } = useI18n();
   return (
     <div className="mx-auto flex h-dvh max-w-sm flex-col items-center justify-center gap-6 px-6 text-center">
-      <p className="eyebrow">{t("journey.noDepartures")}</p>
       <p className="font-display text-3xl">{t("journey.noStationsLeft")}</p>
       <div className="flex gap-3">
         <ButtonLink href="/tasks" variant="secondary">

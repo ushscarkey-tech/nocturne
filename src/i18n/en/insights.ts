@@ -1,13 +1,13 @@
 const insights = {
-  "insights.title": "Your focus pattern",
-  "insights.learning": "Still learning. A few more nights.",
+  "insights.title": "Focus pattern",
+  "insights.learning": "Study a few more nights to see when you focus best.",
   "insights.progress": "{n} of {total} stations",
-  "insights.bestHard": "Best for hard work",
-  "insights.fades": "Focus fades",
+  "insights.bestHard": "Best time for hard work",
+  "insights.fades": "Focus starts to fade",
   "insights.after": "after {at}",
-  "insights.underestimated": "Often takes longer",
+  "insights.underestimated": "Takes longer than you expect",
   "insights.longer": "+{pct}%",
-  "insights.off": "Learning is off.",
+  "insights.off": "Learning from your history is off.",
   "insights.turnOn": "Settings",
 } as const;
 

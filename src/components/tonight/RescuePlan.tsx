@@ -17,13 +17,13 @@ function Lines({ lines }: { lines: string[] }) {
   return (
     <ul className="mt-1 space-y-0.5">
       {shown.map((line) => (
-        <li key={line} className="truncate font-mono text-[0.75rem] tabular text-mist">
+        <li key={line} className="truncate tabular text-sm text-mist">
           {line}
         </li>
       ))}
       {shown.length < lines.length && (
         <li>
-          <button type="button" onClick={() => setOpen(true)} className="font-mono text-[0.75rem] text-haze underline decoration-rule underline-offset-4 hover:text-mist">
+          <button type="button" onClick={() => setOpen(true)} className="tabular text-sm text-mist underline decoration-rule underline-offset-4 hover:text-mist">
             {t("conflict.rescueMore", { n: lines.length - shown.length })}
           </button>
         </li>
@@ -49,8 +49,8 @@ export function RescuePlan({ data, now }: { data: NocturneData; now: Date }) {
 
   if (plan.steps.length === 0) {
     return (
-      <section className="rounded-[4px] border border-lamp/30 bg-lamp/[0.04] p-5">
-        <p className="text-sm leading-relaxed text-paper-dim">{t("conflict.rescueReplan")}</p>
+      <section className="rounded-xl bg-night-700 p-5">
+        <p className="text-[0.9375rem] leading-relaxed text-paper-dim">{t("conflict.rescueReplan")}</p>
         <Button variant="primary" size="sm" className="mt-4" onClick={() => applyRescuePlan([])}>
           {t("conflict.rescueReplanButton")}
         </Button>
@@ -80,8 +80,8 @@ export function RescuePlan({ data, now }: { data: NocturneData; now: Date }) {
             ];
 
   return (
-    <section aria-labelledby="rescue-title" className="rounded-[4px] border border-lamp/30 bg-lamp/[0.04] p-5 sm:p-6">
-      <p id="rescue-title" className="text-sm leading-relaxed text-paper">
+    <section aria-labelledby="rescue-title" className="rounded-xl bg-night-700 p-5 sm:p-6">
+      <p id="rescue-title" className="text-[0.9375rem] leading-relaxed text-paper">
         {t(plan.left === 0 ? "conflict.rescueLead" : "conflict.rescueLeadPartial", {
           date: fmt.shortDate(plan.deadline),
           min: fmt.duration(plan.shortfall),
@@ -90,20 +90,20 @@ export function RescuePlan({ data, now }: { data: NocturneData; now: Date }) {
       <ol className="mt-4 space-y-4">
         {plan.steps.map((s, i) => (
           <li key={s.kind} className="flex gap-3">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] border border-lamp/50 font-mono text-[0.625rem] text-lamp" aria-hidden>
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-paper text-sm font-bold text-night-950" aria-hidden>
               {i + 1}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm text-paper">{label(s)}</p>
-                <span className="shrink-0 font-mono text-xs tabular text-lamp">{t("conflict.rescueGain", { min: fmt.duration(s.gain) })}</span>
+                <p className="text-[0.9375rem] text-paper">{label(s)}</p>
+                <span className="shrink-0 tabular text-[0.9375rem] font-semibold text-paper">{t("conflict.rescueGain", { min: fmt.duration(s.gain) })}</span>
               </div>
               <Lines lines={details(s)} />
               {plan.steps.length > 1 && (
                 <button
                   type="button"
                   onClick={() => applyRescuePlan([s])}
-                  className="mt-1.5 min-h-8 text-xs text-mist underline decoration-rule underline-offset-4 hover:text-paper"
+                  className="mt-1.5 min-h-8 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
                 >
                   {t("conflict.rescueApply")}
                 </button>
@@ -112,7 +112,7 @@ export function RescuePlan({ data, now }: { data: NocturneData; now: Date }) {
           </li>
         ))}
       </ol>
-      {plan.left > 0 && <p className="mt-4 text-xs leading-relaxed text-signal">{t("conflict.rescueStill", { min: fmt.duration(plan.left) })}</p>}
+      {plan.left > 0 && <p className="mt-4 text-sm leading-relaxed text-signal">{t("conflict.rescueStill", { min: fmt.duration(plan.left) })}</p>}
       <Button variant="primary" size="sm" className="mt-5" onClick={() => applyRescuePlan(plan.steps)}>
         {t("conflict.rescueApplyAll")}
       </Button>

@@ -102,7 +102,7 @@ export function Ticket({
   stampFresh?: boolean;
   className?: string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, fmt, locale } = useI18n();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const band = BANDS[style] ?? BANDS.quiet;
   const paper = paperColors(face.hueShift);
@@ -356,9 +356,9 @@ export function Ticket({
     departure: face.departure,
     arrival: face.arrival,
     stops: face.stops,
-    focused: formatDuration(face.focused),
+    focused: fmt.duration(face.focused),
     completion: face.completion,
-    status: face.status.toLowerCase(),
+    status: face.completion >= 100 ? t("common.done") : t("archive.partial"),
   });
 
   return (

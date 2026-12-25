@@ -5,6 +5,7 @@ import tonight from "./tonight";
 import tasks from "./tasks";
 import route from "./route";
 import lines from "./lines";
+import goal from "./goal";
 import journey from "./journey";
 import service from "./service";
 import archive from "./archive";
@@ -27,6 +28,7 @@ const messages = {
   ...tasks,
   ...route,
   ...lines,
+  ...goal,
   ...journey,
   ...service,
   ...archive,

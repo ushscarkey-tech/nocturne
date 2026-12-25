@@ -88,13 +88,13 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
           onClick={() => go(active - 1)}
           disabled={active === 0}
           aria-label={t("archive.newerMonth")}
-          className="-ml-3 flex h-11 w-11 items-center justify-center rounded-[3px] text-mist transition-opacity duration-500 hover:text-paper disabled:opacity-25"
+          className="-ml-3 flex h-11 w-11 items-center justify-center rounded-lg text-mist transition-opacity duration-150 hover:text-paper disabled:opacity-25"
         >
           <Icon name="back" size={18} />
         </button>
         <div className="min-w-0 text-center" aria-live="polite">
           <p className="truncate font-display text-xl leading-tight">{current.label}</p>
-          <p className="mt-0.5 font-mono text-[0.625rem] tracking-[0.16em] text-haze">
+          <p className="mt-0.5 tabular text-sm text-mist">
             {count === 1 ? t("archive.ticketCountOne") : t("archive.ticketCount", { n: count })}
           </p>
         </div>
@@ -103,7 +103,7 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
           onClick={() => go(active + 1)}
           disabled={active === months.length - 1}
           aria-label={t("archive.olderMonth")}
-          className="-mr-3 flex h-11 w-11 items-center justify-center rounded-[3px] text-mist transition-opacity duration-500 hover:text-paper disabled:opacity-25"
+          className="-mr-3 flex h-11 w-11 items-center justify-center rounded-lg text-mist transition-opacity duration-150 hover:text-paper disabled:opacity-25"
         >
           <Icon name="chevron" size={18} />
         </button>
@@ -114,7 +114,7 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
         onScroll={onScroll}
         onKeyDown={onKeyDown}
         tabIndex={0}
-        className="-mx-6 mt-4 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] md:-mx-10 [&::-webkit-scrollbar]:hidden"
+        className="-mx-5 mt-4 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] md:-mx-10 [&::-webkit-scrollbar]:hidden"
       >
         {months.map((m, i) => (
           <div
@@ -124,7 +124,7 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
             aria-label={m.label}
             aria-hidden={i !== active}
             inert={i !== active}
-            className="flex w-full shrink-0 snap-center snap-always justify-center px-6 pb-8 pt-1 md:px-10"
+            className="flex w-full shrink-0 snap-center snap-always justify-center px-5 pb-8 pt-1 md:px-10"
           >
             {Math.abs(i - active) <= 1 ? (
               <Deck key={`${m.key}:${m.tickets.length}`} tickets={m.tickets} live={i === active} spread={spread && i === active} />
@@ -148,14 +148,14 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
                 className="flex h-6 w-5 items-center justify-center"
               >
                 <span
-                  className={`block h-1.5 rounded-full transition-all duration-700 ease-[var(--ease-glide)] ${
+                  className={`block h-1.5 rounded-full transition-all duration-150 ease-[var(--ease-glide)] ${
                     i === active ? "w-4 bg-paper-dim/80" : "w-1.5 bg-haze/60"
                   }`}
                 />
               </button>
             ))
           ) : (
-            <span className="font-mono text-[0.625rem] tracking-[0.16em] text-haze tabular">
+            <span className="tabular text-sm text-mist">
               {active + 1} / {months.length}
             </span>
           )}
@@ -168,7 +168,7 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
             type="button"
             onClick={() => setSpread((s) => !s)}
             aria-expanded={spread}
-            className="h-10 px-4 font-mono text-[0.6875rem] tracking-[0.16em] text-mist uppercase transition-colors duration-500 hover:text-paper"
+            className="h-10 px-4 tabular text-sm text-mist transition-colors duration-150 hover:text-paper"
           >
             {spread ? t("archive.stackTickets") : t("archive.spreadTickets")}
           </button>

@@ -3,22 +3,26 @@
 import { feelPreset, useFeelStep } from "@/components/quickadd/FeelSheet";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { arrivalForecast } from "@/core/arrival";
+import { goalStatus, parseScope } from "@/core/goal";
 import { serviceDate } from "@/core/time";
+import type { DateKey, Task } from "@/core/types";
+import { LineForm } from "@/components/lines/LineForm";
+import { DaysLeft, GoalTrack, GoalVerdict, lineTasks } from "@/components/lines/GoalTrack";
+import { ScopeField } from "@/components/lines/ScopeField";
+import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
+import { ConflictNotice } from "@/components/tonight/ConflictNotice";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
-import { LineForm } from "@/components/lines/LineForm";
-import {
-  LineRoute,
-  lineProgress,
-  lineTasks,
-} from "@/components/lines/LineRoute";
-import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
-import { TaskRow } from "@/components/tasks/TaskRow";
-import { attachTask, createTask, deleteLine, saveLine } from "@/state/actions";
-import { useData } from "@/state/store";
 import { useI18n } from "@/i18n";
+import { useNow } from "@/lib/hooks";
+import { lineColor } from "@/lib/lines";
+import { taskHref } from "@/lib/paths";
+import { useConflict } from "@/lib/use-planner";
+import { addGoalScope, attachTask, completeTask, createTask, deleteLine, reopenTask, saveLine } from "@/state/actions";
+import { useData } from "@/state/store";
 
 export default function LineDetailPage() {
   return (
@@ -33,132 +37,134 @@ function LineDetail() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
   const data = useData();
-  const [sheet, setSheet] = useState<
-    null | "edit" | "attach" | "task" | "delete"
-  >(null);
+  const now = useNow(60_000);
+  const today = serviceDate(now);
+  const { forecast, conflict } = useConflict(data, now);
+  const [sheet, setSheet] = useState<null | "edit" | "attach" | "task" | "scope" | "fix" | "delete">(null);
   const line = data.lines.find((l) => l.id === id);
-  const today = serviceDate(new Date());
 
   if (!line) {
     return (
-      <div className="animate-fade">
+      <div>
         <BackLink />
-        <p className="mt-10 text-mist">{t("lines.lineGone")}</p>
+        <p className="mt-10 text-paper-dim">{t("lines.lineGone")}</p>
       </div>
     );
   }
 
   const tasks = lineTasks(line, data.tasks);
-  const p = lineProgress(tasks);
-  const unattached = data.tasks.filter(
-    (t) =>
-      t.lineId !== line.id && (t.status === "active" || t.status === "inbox"),
-  );
+  const arrivals = arrivalForecast(forecast, data.tasks, today);
+  const status = goalStatus(line, data.tasks, arrivals, today);
+  const color = lineColor(data.lines, line.id)!;
+  const planned = new Map(arrivals.arrivals.map((a) => [a.task.id, a]));
+  const unattached = data.tasks.filter((x) => x.lineId !== line.id && (x.status === "active" || x.status === "inbox"));
 
   return (
-    <div className="animate-fade">
-      <BackLink />
-      {/* Wide screens: the line at left, its tasks at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] xl:gap-x-24">
-        <div className="lg:col-start-1 lg:row-start-1">
-          <header className="mt-8">
-            <p className="eyebrow">
-              {line.targetDate
-                ? fmt.longDate(line.targetDate)
-                : t("lines.noTargetDate")}
-            </p>
-            <h1 className="mt-2 font-display text-4xl leading-tight">
-              {line.title}
-            </h1>
-            {line.description && (
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-mist">
-                {line.description}
-              </p>
-            )}
-          </header>
+    <div className="max-w-3xl">
+      <div className="flex items-center justify-between">
+        <BackLink />
+        <Button variant="ghost" size="sm" onClick={() => setSheet("edit")}>
+          {t("common.edit")}
+        </Button>
+      </div>
 
-          <dl className="mt-10 grid grid-cols-3 gap-6 border-t border-rule-soft pt-8">
-            <div>
-              <dt className="eyebrow text-[0.625rem]">{t("lines.progress")}</dt>
-              <dd className="mt-1.5 font-mono text-2xl tabular text-lamp">
-                {Math.round(p.fraction * 100)}%
-              </dd>
-            </div>
-            <div>
-              <dt className="eyebrow text-[0.625rem]">{t("lines.workload")}</dt>
-              <dd className="mt-1.5 font-mono text-2xl tabular">
-                {fmt.duration(p.total)}
-              </dd>
-            </div>
-            <div>
-              <dt className="eyebrow text-[0.625rem]">
-                {t("lines.remaining")}
-              </dt>
-              <dd className="mt-1.5 font-mono text-2xl tabular">
-                {fmt.duration(p.left)}
-              </dd>
-            </div>
-          </dl>
-
-          <section className="mt-12">
-            <LineRoute line={line} tasks={tasks} today={today} />
-          </section>
+      <header className="mt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h1 className="font-display min-w-0 text-3xl leading-tight">{line.title}</h1>
+          <DaysLeft status={status} className="text-3xl font-bold" />
         </div>
+        {line.targetDate && <p className="mt-1.5 text-mist">{fmt.longDate(line.targetDate)}</p>}
+        {line.description && <p className="mt-3 max-w-xl whitespace-pre-line leading-relaxed text-paper-dim">{line.description}</p>}
+      </header>
 
-        <section
-          className="mt-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-8 lg:self-start lg:rounded-[4px] lg:border lg:border-rule-soft lg:bg-night-850/40 lg:p-6"
-          aria-labelledby="line-tasks"
-        >
-          <div className="flex items-baseline justify-between">
-            <h2 id="line-tasks" className="eyebrow">
-              {t("lines.tasksOnThisLine")}
-            </h2>
-            <div className="flex gap-4 text-sm">
-              <button
-                type="button"
-                onClick={() => setSheet("attach")}
-                className="text-mist hover:text-paper"
-              >
-                {t("lines.attach")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSheet("task")}
-                className="inline-flex items-center gap-1 text-mist hover:text-paper"
-              >
-                <Icon name="plus" size={14} /> {t("lines.newTask")}
-              </button>
-            </div>
+      {status.tasksTotal > 0 && (
+        <section className="mt-7 rounded-xl bg-night-850 p-5 sm:p-6">
+          <p className="text-xl font-bold leading-snug">
+            <GoalVerdict status={status} className="!font-bold" />
+          </p>
+          <div className="mt-5">
+            <GoalTrack tasks={tasks} status={status} color={color} />
           </div>
-          <ul className="mt-2 divide-y divide-rule-soft">
-            {tasks.map((t) => (
-              <TaskRow key={t.id} task={t} today={today} />
-            ))}
-          </ul>
-          {tasks.length === 0 && (
-            <p className="mt-3 text-sm text-mist">{t("lines.attachEmpty")}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.9375rem] text-mist">
+            <span>{t("goal.progress", { done: status.tasksDone, total: status.tasksTotal })}</span>
+            {status.left > 0 && <span>{t("goal.left", { min: status.left })}</span>}
+            {status.left > 0 && status.perDay > 0 && <span>{t("goal.perDay", { min: status.perDay })}</span>}
+          </div>
+          {status.state === "short" && conflict && (
+            <Button variant="primary" className="mt-5" onClick={() => setSheet("fix")}>
+              {t("goal.fix")}
+            </Button>
           )}
         </section>
+      )}
 
-        <div className="mt-12 flex gap-3 border-t border-rule-soft pt-8 lg:col-start-1 lg:row-start-2 lg:self-start">
-          <Button variant="secondary" onClick={() => setSheet("edit")}>
-            {t("lines.editLine")}
-          </Button>
-          <Button
-            variant="ghost"
-            className="ml-auto"
-            onClick={() => setSheet("delete")}
-          >
-            {t("common.delete")}
+      {status.state === "done" && (
+        <section className="mt-8">
+          <h2 className="text-2xl font-bold">{t("goal.doneTitle")}</h2>
+          <p className="mt-1 text-paper-dim">{t("goal.doneNote", { goal: line.title })}</p>
+        </section>
+      )}
+
+      <section className="mt-9" aria-labelledby="line-tasks">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="line-tasks" className="text-lg font-bold">
+            {t("lines.tasksOnThisLine")}
+          </h2>
+          <Button variant="secondary" size="sm" onClick={() => setSheet("scope")}>
+            <Icon name="plus" size={16} /> {t("goal.addScope")}
           </Button>
         </div>
-      </div>
+        {tasks.length === 0 ? (
+          <p className="mt-3 text-paper-dim">{t("goal.isEmpty")}</p>
+        ) : (
+          <ol className="relative mt-4">
+            {/* The line itself, from the first stop to the terminal. */}
+            <span className="absolute bottom-7 left-[1.0625rem] top-7 w-1.5 rounded-full opacity-90" style={{ background: color }} aria-hidden />
+            {tasks.map((task) => (
+              <Stop key={task.id} task={task} color={color} today={today} arrives={planned.get(task.id)?.arrives ?? null} short={planned.get(task.id)?.short ?? 0} />
+            ))}
+            {line.targetDate && (
+              <li className="relative flex min-h-14 items-center gap-3">
+                <span className="flex w-10 shrink-0 justify-center" aria-hidden>
+                  <span className="h-6 w-6 rounded-[5px] border-4 border-night-900 bg-paper" />
+                </span>
+                <span className="min-w-0 flex-1 truncate font-bold">{line.title}</span>
+                <span className="shrink-0 text-sm text-mist">{fmt.shortDate(line.targetDate)}</span>
+              </li>
+            )}
+          </ol>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setSheet("task")}>
+            {t("lines.newTask")}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setSheet("attach")}>
+            {t("lines.attachTasks")}
+          </Button>
+          <Button variant="ghost" size="sm" className="ml-auto text-mist" onClick={() => setSheet("delete")}>
+            {t("lines.deleteLine")}
+          </Button>
+        </div>
+      </section>
+
+      <Sheet open={sheet === "scope"} onClose={() => setSheet(null)} title={t("goal.addScope")} note={line.title}>
+        <AddScope
+          onAdd={(items) => {
+            addGoalScope(line.id, items);
+            setSheet(null);
+          }}
+        />
+      </Sheet>
+
+      <Sheet open={sheet === "fix"} onClose={() => setSheet(null)} title={t("goal.fix")}>
+        {conflict ? <ConflictNotice conflict={conflict} /> : <p className="text-paper-dim">{t("conflict.everythingFits")}</p>}
+      </Sheet>
 
       <Sheet
         open={sheet === "edit"}
         onClose={() => setSheet(null)}
         title={t("lines.editLine")}
-        eyebrow={line.title}
+        note={line.title}
       >
         <LineForm
           initial={line}
@@ -175,7 +181,7 @@ function LineDetail() {
         open={sheet === "attach"}
         onClose={() => setSheet(null)}
         title={t("lines.attachTasks")}
-        eyebrow={line.title}
+        note={line.title}
       >
         {unattached.length === 0 ? (
           <p className="text-sm text-mist">{t("lines.noAttach")}</p>
@@ -230,7 +236,7 @@ function LineDetail() {
         open={sheet === "task"}
         onClose={() => setSheet(null)}
         title={t("lines.newTask")}
-        eyebrow={line.title}
+        note={line.title}
       >
         <TaskForm
           initial={draftFrom(undefined, {
@@ -253,7 +259,7 @@ function LineDetail() {
         open={sheet === "delete"}
         onClose={() => setSheet(null)}
         title={t("lines.deleteQuestion")}
-        eyebrow={line.title}
+        note={line.title}
       >
         <p className="text-sm text-mist">{t("lines.deleteInfo")}</p>
         <div className="mt-8 flex justify-end gap-3">
@@ -275,12 +281,61 @@ function LineDetail() {
   );
 }
 
+/** One stop on the line: tick it off here, or open it. */
+function Stop({ task, color, today, arrives, short }: { task: Task; color: string; today: DateKey; arrives: DateKey | null; short: number }) {
+  const { t, fmt } = useI18n();
+  const done = task.status === "done";
+  const partly = !done && !task.recurrence && task.remainingMinutes < task.estimatedMinutes;
+  const note = done
+    ? null
+    : task.status === "inbox"
+      ? t("tasks.needsEstimate")
+      : [fmt.duration(partly ? task.remainingMinutes : task.estimatedMinutes), short > 0 ? t("goal.unplaced") : arrives ? t("goal.onDay", { day: fmt.relativeDay(today, arrives) }) : null].filter(Boolean).join(", ");
+  return (
+    <li className="relative flex min-h-14 items-center gap-3">
+      <button
+        type="button"
+        disabled={task.status === "inbox" || !!task.recurrence}
+        onClick={() => (done ? reopenTask(task.id) : completeTask(task.id))}
+        aria-label={done ? t("tasks.reopen", { task: task.title }) : t("tasks.mark", { task: task.title })}
+        className="group flex h-11 w-10 shrink-0 items-center justify-center"
+      >
+        <span
+          className="flex h-7 w-7 items-center justify-center rounded-full border-4 border-night-900 text-night-950 transition-transform duration-150 group-hover:scale-110"
+          style={{ background: done ? color : "var(--color-paper)" }}
+        >
+          <Icon name="check" size={15} strokeWidth={3} className={done ? "" : "opacity-0 transition-opacity group-hover:opacity-40"} />
+        </span>
+      </button>
+      <Link href={taskHref(task.id)} className="flex min-w-0 flex-1 flex-col py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <span className={`min-w-0 truncate ${done ? "text-mist line-through decoration-haze" : "text-paper"}`}>{task.title}</span>
+        {note && <span className={`shrink-0 text-sm ${short > 0 ? "text-signal" : "text-mist"}`}>{note}</span>}
+      </Link>
+    </li>
+  );
+}
+
+function AddScope({ onAdd }: { onAdd: (items: ReturnType<typeof parseScope>) => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState("");
+  const [each, setEach] = useState(60);
+  const items = useMemo(() => parseScope(text, each), [text, each]);
+  return (
+    <div>
+      <ScopeField text={text} onText={setText} each={each} onEach={setEach} items={items} autoFocus />
+      <Button variant="primary" size="lg" className="mt-6 w-full" disabled={items.length === 0} onClick={() => onAdd(items)}>
+        {t("goal.addTasks", { n: items.length })}
+      </Button>
+    </div>
+  );
+}
+
 function BackLink() {
   const { t } = useI18n();
   return (
     <Link
       href="/lines"
-      className="inline-flex items-center gap-1 text-sm text-mist hover:text-paper"
+      className="-ml-1 inline-flex min-h-10 items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
     >
       <Icon name="back" size={16} /> {t("lines.back")}
     </Link>

@@ -41,11 +41,11 @@ function TopBar({ now, journey }: { now: Date; journey: Journey }) {
     <header className="flex h-11 items-center justify-between">
       <span className="flex items-center gap-2">
         <PlatformClock now={now} size={22} className="opacity-70" />
-        <time className="font-mono text-xs tracking-widest text-mist tabular">{clock(now)}</time>
+        <time className="tabular text-sm st text-mist">{clock(now)}</time>
       </span>
       <div className="flex items-center gap-1">
         <SoundControl carriage={journey.selectedCarriage} />
-        <Link href="/tonight" className="rounded-[3px] p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
+        <Link href="/tonight" className="rounded-lg p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
           <Icon name="close" size={18} />
         </Link>
       </div>
@@ -72,17 +72,17 @@ export function StationSign({
   const { t, fmt } = useI18n();
   return (
     <div
-      className="relative overflow-hidden rounded-[0.4rem] bg-[linear-gradient(180deg,#f0e9d8,#ddd3bd)] px-5 pb-3 pt-3.5 text-[#1b2024] shadow-[0_0_40px_-6px_rgba(240,228,200,0.35),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
+      className="relative overflow-hidden rounded-lg bg-[linear-gradient(180deg,#f0e9d8,#ddd3bd)] px-5 pb-3 pt-3.5 text-[#1b2024] shadow-[0_0_40px_-6px_rgba(240,228,200,0.35),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
       aria-label={`${t("scene.stationSign")} ${code} ${fmt.station(name)}`}
     >
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_120%_at_50%_0%,rgba(255,255,255,0.35),transparent_60%)]" aria-hidden />
       <div className="relative flex items-center justify-between">
-        <span className="rounded-[3px] border border-[#1b2024]/70 px-1.5 py-px font-mono text-[0.6875rem] font-medium tracking-[0.08em]">{code}</span>
-        <span className="font-mono text-[0.625rem] tracking-[0.28em] text-[#1b2024]/60">{note}</span>
+        <span className="rounded-lg border border-[#1b2024]/70 px-1.5 py-px tabular text-sm font-medium ">{code}</span>
+        <span className="tabular text-sm text-[#1b2024]/60">{note}</span>
       </div>
-      <p className="relative mt-2 text-[clamp(1.6rem,8vw,2.1rem)] font-semibold leading-none tracking-[0.07em]">{fmt.station(name)}</p>
+      <p className="relative mt-2 text-[clamp(1.6rem,8vw,2.1rem)] font-semibold leading-none ">{fmt.station(name)}</p>
       <div className="relative mt-3 h-[3px] rounded-full" style={{ background: color }} />
-      <div className="relative mt-1.5 flex justify-between font-mono text-[0.5625rem] tracking-[0.2em] text-[#1b2024]/55">
+      <div className="relative mt-1.5 flex justify-between tabular text-[0.75rem] text-[#1b2024]/55">
         <span>{prev ? `← ${fmt.station(prev)}` : ""}</span>
         <span>{next ? `${fmt.station(next)} →` : ""}</span>
       </div>
@@ -93,7 +93,7 @@ export function StationSign({
 /** Dark departure board with amber figures. */
 function Board({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-3 rounded-[0.4rem] border border-black/60 bg-[#0b0f13]/95 px-5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+    <div className="mt-3 rounded-lg border border-black/60 bg-[#0b0f13]/95 px-5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
       {children}
     </div>
   );
@@ -103,7 +103,7 @@ function EnergyRow({ value, onChange }: { value: FocusLevel; onChange: (v: Focus
   const { t } = useI18n();
   return (
     <div className="mt-4 flex items-center justify-between gap-3" role="radiogroup" aria-label={t("scene.energy")}>
-      <span className="font-mono text-[0.625rem] tracking-[0.22em] text-haze">{t("scene.energy").toUpperCase()}</span>
+      <span className="tabular text-sm text-mist">{t("scene.energy")}</span>
       <div className="flex gap-1.5">
         {(["low", "steady", "sharp"] as const).map((f) => (
           <button
@@ -112,8 +112,8 @@ function EnergyRow({ value, onChange }: { value: FocusLevel; onChange: (v: Focus
             role="radio"
             aria-checked={value === f}
             onClick={() => onChange(f)}
-            className={`min-h-9 rounded-[3px] border px-3 text-xs transition-colors duration-500 ${
-              value === f ? "border-lamp/50 text-paper" : "border-rule text-mist hover:text-paper"
+            className={`min-h-9 rounded-lg border px-3 text-sm transition-colors duration-150 ${
+              value === f ? "border-transparent bg-paper font-semibold text-night-950" : "border-transparent bg-white/10 text-paper-dim hover:text-paper"
             }`}
           >
             {t(`common.${f}` as MessageKey)}
@@ -171,7 +171,7 @@ export function StationStop({ data, journey, now, arriving = false }: { data: No
             {task && closed ? (
               <div className="flex items-baseline justify-between gap-4 border-b border-white/[0.06] pb-3">
                 <span className="min-w-0 truncate text-sm text-paper-dim">{task.title}</span>
-                <span className="shrink-0 font-mono text-xs tabular text-[#e8c88f]/90">
+                <span className="shrink-0 tabular text-sm text-[#e8c88f]/90">
                   {fmt.duration(closed.completedMinutes)} ·{" "}
                   {task.status === "archived" ? t("scene.removed") : closed.status === "partial" ? t("scene.continuesLater") : t("scene.done")}
                 </span>
@@ -181,18 +181,18 @@ export function StationStop({ data, journey, now, arriving = false }: { data: No
             )}
             <div className="mt-3 flex items-end justify-between gap-4">
               <div>
-                <p className="font-mono text-[0.625rem] tracking-[0.22em] text-haze">
-                  {(overdue ? t("journey.readyWhenYouAre") : t("scene.nextDepartureIn")).toUpperCase()}
+                <p className="tabular text-sm text-mist">
+                  {(overdue ? t("journey.readyWhenYouAre") : t("scene.nextDepartureIn"))}
                 </p>
-                <p className="mt-1 font-mono text-[2.5rem] font-light leading-none tabular text-[#e8c88f]" role="timer" aria-live="off">
+                <p className="mt-1 tabular text-[2.5rem] font-medium leading-none text-[#e8c88f]" role="timer" aria-live="off">
                   <FlipText text={overdue ? clock(now) : formatCountdown(left)} stagger={0} />
                 </p>
               </div>
               {next && nextTask && (
-                <p className="min-w-0 text-right text-xs leading-relaxed text-mist">
-                  <span className="station-label block font-mono text-[0.625rem] tracking-[0.18em] text-paper-dim/70">{fmt.station(next.stationName)}</span>
+                <p className="min-w-0 text-right text-sm leading-relaxed text-mist">
+                  <span className="station-label block tabular text-sm text-paper-dim/70">{fmt.station(next.stationName)}</span>
                   <span className="block truncate text-paper-dim">{nextTask.title}</span>
-                  <span className="font-mono tabular">{fmt.duration(next.plannedMinutes)}</span>
+                  <span className="tabular">{fmt.duration(next.plannedMinutes)}</span>
                 </p>
               )}
             </div>
@@ -246,17 +246,17 @@ export function ServicePaused({ data, journey, now }: { data: NocturneData; jour
           {departure && (
             <div className="mt-3 flex items-end justify-between gap-4">
               <div>
-                <p className="font-mono text-[0.625rem] tracking-[0.22em] text-haze">{t("scene.nextDepartureIn").toUpperCase()}</p>
-                <p className="mt-1 font-mono text-[2.5rem] font-light leading-none tabular text-[#e8c88f]">
+                <p className="tabular text-sm text-mist">{t("scene.nextDepartureIn")}</p>
+                <p className="mt-1 tabular text-[2.5rem] font-medium leading-none text-[#e8c88f]">
                   <FlipText text={clock(departure)} />
                 </p>
-                {left > 0 && <p className="mt-1 font-mono text-[0.6875rem] tabular text-haze">−{formatCountdown(left)}</p>}
+                {left > 0 && <p className="mt-1 tabular text-sm text-mist">−{formatCountdown(left)}</p>}
               </div>
               {next && nextTask && (
-                <p className="min-w-0 text-right text-xs leading-relaxed text-mist">
-                  <span className="station-label block font-mono text-[0.625rem] tracking-[0.18em] text-paper-dim/70">{fmt.station(next.stationName)}</span>
+                <p className="min-w-0 text-right text-sm leading-relaxed text-mist">
+                  <span className="station-label block tabular text-sm text-paper-dim/70">{fmt.station(next.stationName)}</span>
                   <span className="block truncate text-paper-dim">{nextTask.title}</span>
-                  <span className="font-mono tabular">{fmt.duration(next.plannedMinutes)}</span>
+                  <span className="tabular">{fmt.duration(next.plannedMinutes)}</span>
                 </p>
               )}
             </div>

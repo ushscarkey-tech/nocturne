@@ -94,20 +94,20 @@ export function Coach({ steps, delayMs = 2600 }: { steps: CoachStep[]; delayMs?:
     <div className="fixed inset-0 z-50 animate-fade" role="dialog" aria-modal="true" aria-label={step.title}>
       {/* The spotlight: everything else dims. */}
       <div
-        className="pointer-events-none absolute rounded-[4px] border border-lamp/40 shadow-[0_0_0_200vmax_rgba(3,5,10,0.74)] transition-[top,left,width,height] duration-700 ease-[var(--ease-glide)]"
+        className="pointer-events-none absolute rounded-xl border-2 border-paper shadow-[0_0_0_200vmax_rgba(4,10,8,0.8)] transition-[top,left,width,height] duration-150 ease-[var(--ease-glide)]"
         style={rect}
         aria-hidden
       />
       <div
         key={i}
-        className="absolute inset-x-4 mx-auto max-w-sm animate-enter rounded-[4px] border border-rule bg-night-850 px-5 py-4 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)]"
+        className="absolute inset-x-4 mx-auto max-w-sm animate-enter rounded-xl bg-night-700 px-5 py-4 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)]"
         style={below ? { top: rect.top + rect.height + 14 } : { top: Math.max(16, rect.top - 14 - 200) }}
       >
-        <p className="font-mono text-[0.625rem] tracking-[0.22em] text-lamp/90">{t("scene.coachStep", { n: i + 1, total: steps.length })}</p>
+        <p className="tabular text-sm text-paper-dim">{t("scene.coachStep", { n: i + 1, total: steps.length })}</p>
         <p className="mt-1.5 font-display text-xl leading-snug text-paper">{step.title}</p>
-        <p className="mt-2 text-sm leading-relaxed text-mist">{step.body}</p>
+        <p className="mt-2 text-[0.9375rem] leading-relaxed text-paper-dim">{step.body}</p>
         <div className="mt-4 flex items-center justify-between">
-          <button type="button" onClick={markSeen} className="min-h-10 px-1 text-sm text-haze hover:text-mist">
+          <button type="button" onClick={markSeen} className="min-h-10 px-1 text-[0.9375rem] text-paper-dim hover:text-paper">
             {t("scene.coachSkip")}
           </button>
           <Button variant="primary" size="sm" onClick={() => (last ? markSeen() : setI(i + 1))}>

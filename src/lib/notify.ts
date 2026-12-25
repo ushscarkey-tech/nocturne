@@ -68,6 +68,15 @@ function send(key: string, title: string, body: string) {
     .finally(() => inFlight.delete(key));
 }
 
+/** A station arrived while the app was out of sight: say so, since the chime may not be heard. */
+export function notifyArrival(data: NocturneData, sessionId: string) {
+  if (!notificationsEnabled() || document.visibilityState === "visible") return;
+  const s = data.sessions.find((x) => x.id === sessionId);
+  const task = data.tasks.find((x) => x.id === s?.taskId);
+  const tr = (key: string, params?: Record<string, string | number>) => translate(data.profile.locale, key, params);
+  send(`arrive:${sessionId}`, tr("notify.arrived", { task: task?.title ?? "" }), tr("notify.arrivedBody"));
+}
+
 /**
  * Restrained reminders while Nocturne is open: one departure notice before
  * the first station, and at most one deadline notice per day.

@@ -71,10 +71,10 @@ function FeelBody({ task, preset, onClose }: { task: Task; preset: FeelPreset; o
   }
 
   return (
-    <Sheet open onClose={onClose} title={t("quickadd.feelTitle")} eyebrow={t("quickadd.feelStep")}>
+    <Sheet open onClose={onClose} title={t("quickadd.feelTitle")}>
       <p className="text-lg text-paper">{task.title}</p>
       {preset.source && (
-        <p className="mt-2 text-xs leading-relaxed text-lamp/85">
+        <p className="mt-2 text-sm leading-relaxed text-paper-dim">
           {preset.source === "text" ? t("quickadd.feelFromText") : t("quickadd.feelFromSimilar", { task: preset.example ?? "" })}
         </p>
       )}
@@ -83,7 +83,7 @@ function FeelBody({ task, preset, onClose }: { task: Task; preset: FeelPreset; o
         <LevelPicker label={t("tasks.difficulty")} value={difficulty} onChange={setDifficulty} low={t("tasks.light")} high={t("tasks.demanding")} />
         <LevelPicker label={t("tasks.importance")} value={importance} onChange={setImportance} low={t("tasks.niceToDo")} high={t("tasks.essential")} />
       </div>
-      <p className="mt-7 text-xs leading-relaxed text-haze">{t("quickadd.feelWhy")}</p>
+      <p className="mt-7 text-sm leading-relaxed text-mist">{t("quickadd.feelWhy")}</p>
       <div className="mt-6 flex justify-end gap-3">
         <Button variant="ghost" onClick={onClose}>
           {t("quickadd.skip")}

@@ -10,13 +10,6 @@ export function remainingSeconds(s: StudySession, now: Date): number {
   return Math.max(0, s.plannedMinutes * 60 - elapsedSeconds(s, now));
 }
 
-/** Work still owed by an active station, proportional to time left. */
-export function remainingWork(s: StudySession, now: Date): number {
-  if (s.status !== "active") return s.status === "planned" ? s.workMinutes : 0;
-  const fraction = Math.min(1, elapsedSeconds(s, now) / Math.max(60, s.plannedMinutes * 60));
-  return Math.max(0, s.workMinutes * (1 - fraction));
-}
-
 export const isClosed = (s: StudySession) => s.status === "done" || s.status === "partial" || s.status === "skipped";
 
 export function sessionsOn(sessions: StudySession[], date: DateKey): StudySession[] {
