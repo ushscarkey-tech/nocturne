@@ -12,10 +12,10 @@ import { updateProfile } from "@/state/actions";
 import { useStore } from "@/state/store";
 
 const LABEL = {
-  ko: { start: "시작하기", skip: "건너뛰기", prev: "이전", next: "다음", keys: "화살표 키로 넘기고, F 키로 전체 화면을 켜요", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
-  en: { start: "Get started", skip: "Skip", prev: "Back", next: "Next", keys: "Arrow keys to move, F for full screen", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
-  ja: { start: "はじめる", skip: "スキップ", prev: "前へ", next: "次へ", keys: "矢印キーで移動、Fキーで全画面", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
-  zh: { start: "开始", skip: "跳过", prev: "上一页", next: "下一页", keys: "方向键翻页，F 键全屏", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
+  ko: { start: "시작하기", skip: "건너뛰기", prev: "이전", next: "다음", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
+  en: { start: "Get started", skip: "Skip", prev: "Back", next: "Next", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
+  ja: { start: "はじめる", skip: "スキップ", prev: "前へ", next: "次へ", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
+  zh: { start: "开始", skip: "跳过", prev: "上一页", next: "下一页", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
 } as const;
 
 const slideLabel = (template: string, n: number) => template.replace("{n}", String(n)).replace("{total}", String(TOTAL));
@@ -188,9 +188,8 @@ export default function IntroPage() {
               ))}
             </div>
           </div>
-          <p className="hidden flex-1 text-right text-[0.9375rem] text-mist lg:block">{l.keys}</p>
           {/* On the last slide the thing to press is Start. */}
-          <Button variant="primary" className={`!h-12 md:ml-auto lg:ml-0 ${last ? "invisible" : ""}`} onClick={() => go(index + 1)}>
+          <Button variant="primary" className={`!h-12 md:ml-auto ${last ? "invisible" : ""}`} onClick={() => go(index + 1)}>
             {l.next}
           </Button>
         </div>
