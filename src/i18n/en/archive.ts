@@ -1,9 +1,9 @@
 const archive = {
   "archive.noTickets": "No tickets yet.",
   "archive.openTicket": "Open ticket for {date}",
-  "archive.thisWeek": "This week",
-  "archive.vsLastWeek": "{change}% vs last week",
-  "archive.dailyFocusLabel": "Focused time each day this week: {days}",
+  "archive.thisWeek": "Last 7 days",
+  "archive.vsLastWeek": "{change}% vs the 7 days before",
+  "archive.dailyFocusLabel": "Focused time each of the last 7 days: {days}",
   "archive.lastFourWeeks": "Last 4 weeks",
   "archive.completionRate": "Finished as planned",
   "archive.stationsCompleted": "Stations finished",

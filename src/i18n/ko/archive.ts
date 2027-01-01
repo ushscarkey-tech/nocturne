@@ -3,9 +3,9 @@ import type source from "../en/archive";
 const archive: Partial<Record<keyof typeof source, string>> = {
   "archive.noTickets": "아직 승차권 없음",
   "archive.openTicket": "{date} 승차권 열기",
-  "archive.thisWeek": "이번 주",
-  "archive.vsLastWeek": "지난주 대비 {change}%",
-  "archive.dailyFocusLabel": "이번 주 날짜별 집중 시간: {days}",
+  "archive.thisWeek": "최근 7일",
+  "archive.vsLastWeek": "앞선 7일보다 {change}%",
+  "archive.dailyFocusLabel": "최근 7일 날짜별 집중 시간: {days}",
   "archive.lastFourWeeks": "지난 4주",
   "archive.completionRate": "계획대로 끝낸 비율",
   "archive.stationsCompleted": "끝낸 정거장",

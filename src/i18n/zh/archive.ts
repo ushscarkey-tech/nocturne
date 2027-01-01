@@ -3,9 +3,9 @@ import type source from "../en/archive";
 const archive: Partial<Record<keyof typeof source, string>> = {
   "archive.noTickets": "还没有车票。",
   "archive.openTicket": "打开{date}的车票",
-  "archive.thisWeek": "本周",
-  "archive.vsLastWeek": "与上周相比 {change}%",
-  "archive.dailyFocusLabel": "本周每天的专注时间：{days}",
+  "archive.thisWeek": "最近7天",
+  "archive.vsLastWeek": "与之前7天相比 {change}%",
+  "archive.dailyFocusLabel": "最近7天每天的专注时间：{days}",
   "archive.lastFourWeeks": "最近4周",
   "archive.completionRate": "按计划完成率",
   "archive.stationsCompleted": "完成的站点",
