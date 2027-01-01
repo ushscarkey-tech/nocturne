@@ -437,7 +437,7 @@ export function Ticket({
               <circle cx="50" cy="50" r="40" strokeWidth="1.2" />
               <path d="M16 41h68M16 63h68" strokeWidth="1.2" />
             </g>
-            <g fill="#a3332a" textAnchor="middle" fontFamily="var(--font-mono)">
+            <g fill="#a3332a" textAnchor="middle" fontFamily="var(--font-jost), var(--font-sans)">
               <text x="50" y="33" fontSize="8.5" letterSpacing="2.4">NOCTURNE</text>
               <text x="50" y="58.5" fontSize={locale === "en" ? 10 : 15} fontWeight="700" letterSpacing={locale === "en" ? 1.2 : 3} fontFamily="var(--font-sans)">
                 {ARRIVED[locale]}

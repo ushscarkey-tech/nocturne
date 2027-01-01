@@ -52,14 +52,14 @@ export function Landing() {
   return (
     <div className="overflow-x-clip bg-night-950">
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 bg-[linear-gradient(rgb(8_9_10/0.75),transparent)] pb-6 pt-[env(safe-area-inset-top)]">
-        <div className="pointer-events-auto mx-auto flex h-16 max-w-[80rem] items-center justify-between px-6 sm:px-10">
-          <span className="font-sign text-[1rem] font-light tracking-[0.34em]">NOCTURNE</span>
-          <div className="flex items-center gap-5">
+        <div className="pointer-events-auto mx-auto flex h-16 max-w-[80rem] items-center justify-between gap-3 px-4 min-[380px]:px-6 sm:px-10">
+          <span className="font-sign text-[0.875rem] font-light tracking-[0.2em] min-[380px]:text-[1rem] sm:tracking-[0.34em]">NOCTURNE</span>
+          <div className="flex items-center gap-2 sm:gap-5">
             <select
               value={locale}
               onChange={(e) => rememberLocale(e.target.value as Locale)}
               aria-label={c.language}
-              className="h-11 bg-transparent text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
+              className="h-11 [field-sizing:content] bg-transparent text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
             >
               {LOCALES.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -67,7 +67,7 @@ export function Landing() {
                 </option>
               ))}
             </select>
-            <ButtonLink href={href} variant="secondary" size="sm">
+            <ButtonLink href={href} variant="secondary" size="sm" className="whitespace-nowrap">
               {back ? c.open : c.start}
             </ButtonLink>
           </div>

@@ -39,7 +39,7 @@ export interface LandingCopy {
 export const COPY: Record<Locale, LandingCopy> = {
   ko: {
     start: "시작",
-    open: "이어서 타기",
+    open: "이어 타기",
     language: "언어",
     walk: ["오늘 밤, 어디까지", "종착역은 시험 날", "창가 자리"],
     board: "타기",
@@ -72,7 +72,7 @@ export const COPY: Record<Locale, LandingCopy> = {
   },
   en: {
     start: "Start",
-    open: "Back on board",
+    open: "Continue",
     language: "Language",
     walk: ["How far tonight", "Exam day is the last stop", "A window seat"],
     board: "Board",
@@ -105,7 +105,7 @@ export const COPY: Record<Locale, LandingCopy> = {
   },
   ja: {
     start: "はじめる",
-    open: "続きから乗る",
+    open: "続きへ",
     language: "言語",
     walk: ["今夜、どこまで", "終着駅は試験の日", "窓側の席"],
     board: "乗る",
@@ -138,7 +138,7 @@ export const COPY: Record<Locale, LandingCopy> = {
   },
   zh: {
     start: "开始",
-    open: "继续乘车",
+    open: "继续",
     language: "语言",
     walk: ["今晚，到哪里", "终点站是考试那天", "靠窗的座位"],
     board: "上车",

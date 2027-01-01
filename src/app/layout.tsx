@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Jost } from "next/font/google";
+import { Jost } from "next/font/google";
 import { LocaleSync } from "@/components/shell/LocaleSync";
 import { NativeBridge } from "@/components/shell/NativeBridge";
 import { ServiceWorker } from "@/components/shell/ServiceWorker";
@@ -7,8 +7,7 @@ import "./globals.css";
 
 // Names and figures, drawn thin.
 const jost = Jost({ variable: "--font-jost", subsets: ["latin", "latin-ext"] });
-const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500"] });
-const fontVars = [jost, plexMono].map((f) => f.variable).join(" ");
+const fontVars = jost.variable;
 
 // Korean body text uses Pretendard, served with
 // the site in small subsets. The other CJK faces come from Google Fonts for

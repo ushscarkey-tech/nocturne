@@ -32,7 +32,7 @@
   --font-sans: var(--font-cjk-first), var(--font-jost), ui-sans-serif, system-ui, sans-serif;
   --font-sign: var(--font-jost), var(--font-cjk-sans), ui-sans-serif, sans-serif;
   --font-figure: var(--font-jost), var(--font-cjk-sans), sans-serif;
-  --font-mono: var(--font-plex-mono), var(--font-cjk-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-mono: ui-monospace, "SFMono-Regular", monospace;
   --font-display: var(--font-sign);
 
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
@@ -168,17 +168,14 @@
   /* Latin display comes from Jost; CJK glyphs fall through to a gothic chosen for the
      active language (Han characters differ by locale). */
   --font-cjk-sans: "Pretendard Variable", "Pretendard", "IBM Plex Sans JP", "Noto Sans SC", "Apple SD Gothic Neo", "Hiragino Sans", "PingFang SC";
-  --font-cjk-mono: "Pretendard Variable", "IBM Plex Sans JP", "Noto Sans SC";
 }
 :root:lang(ja) {
   --font-cjk-first: "IBM Plex Sans JP", "Pretendard Variable";
   --font-cjk-sans: "IBM Plex Sans JP", "Pretendard Variable", "Noto Sans SC", "Hiragino Sans";
-  --font-cjk-mono: "IBM Plex Sans JP", "Noto Sans SC";
 }
 :root:lang(zh) {
   --font-cjk-first: "Noto Sans SC", "Pretendard Variable";
   --font-cjk-sans: "Noto Sans SC", "Pretendard Variable", "IBM Plex Sans JP", "PingFang SC";
-  --font-cjk-mono: "Noto Sans SC", "IBM Plex Sans JP";
 }
 
 html {

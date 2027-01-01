@@ -165,7 +165,7 @@ export function SlideFrame({
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-5 pb-2 pt-3 md:px-8 md:pt-[min(4vh,2.5rem)] [@media(max-height:559px)_and_(min-width:560px)]:flex-row [@media(max-height:559px)_and_(min-width:560px)]:items-center [@media(max-height:559px)_and_(min-width:560px)]:gap-8">
       <div className="min-w-0 shrink-0 [@media(max-height:559px)_and_(min-width:560px)]:flex-1">
         <Reveal active={active} delay={60}>
-          <h1 className="font-display !font-extralight text-[2rem] leading-[1.25] text-paper !text-balance md:text-[2.75rem] lg:text-[3.25rem] [@media(max-height:559px)]:text-2xl">
+          <h1 className="font-display !font-extralight text-[clamp(1.5rem,7.4vw,2rem)] leading-[1.25] text-paper !text-balance md:text-[2.75rem] lg:text-[3.25rem] [@media(max-height:559px)]:text-2xl">
             {title.split("\n").map((part, i) => (
               <Fragment key={part}>
                 {i > 0 && <br className="md:hidden" />}
