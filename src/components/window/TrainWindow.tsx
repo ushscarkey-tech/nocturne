@@ -18,6 +18,7 @@ export function TrainWindow({
   words,
   weather = WET,
   draw = true,
+  framed = false,
   dim = 0,
   className = "",
   children,
@@ -27,6 +28,8 @@ export function TrainWindow({
   weather?: Weather;
   /** Whether a finger can draw on the mist. */
   draw?: boolean;
+  /** In a box rather than filling the screen: always the photograph lying down. */
+  framed?: boolean;
   /** Cabin lights down, 0 to 1. */
   dim?: number;
   className?: string;
@@ -47,7 +50,7 @@ export function TrainWindow({
     const fit = () => {
       const { width: W, height: H } = el.getBoundingClientRect();
       if (!W || !H) return;
-      const p = W / H < PORTRAIT_BELOW ? PLATES.p : PLATES.d;
+      const p = !framed && W / H < PORTRAIT_BELOW ? PLATES.p : PLATES.d;
       const k = Math.max(W / p.w, H / p.h);
       const ox = (W - p.w * k) / 2;
       const oy = (H - p.h * k) * p.anchor;
@@ -67,7 +70,7 @@ export function TrainWindow({
       ro.disconnect();
       detach();
     };
-  }, [reduced]);
+  }, [reduced, framed]);
 
   // The pane is clear until you touch it: then your breath mists it, and a
   // finger can draw. It dries by itself.
@@ -104,12 +107,12 @@ export function TrainWindow({
         className={`absolute left-[var(--gx)] top-[var(--gy)] -z-20 h-[var(--gh)] w-[var(--gw)] ${failed ? "bg-[linear-gradient(#111a2e,#2b2320)]" : ""}`}
       />
       <picture>
-        <source media="(max-aspect-ratio: 4/5)" srcSet={`${BASE}/scene/seat_p.webp`} />
+        {!framed && <source media="(max-aspect-ratio: 4/5)" srcSet={`${BASE}/scene/seat_p.webp`} />}
         <img
           src={`${BASE}/scene/seat_d.webp`}
           alt=""
           fetchPriority="high"
-          className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-[50%_0%] transition-[filter] duration-[2500ms] [@media(min-aspect-ratio:4/5)]:object-[50%_55%]"
+          className={`pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover transition-[filter] duration-[2500ms] ${framed ? "object-[50%_55%]" : "object-[50%_0%] [@media(min-aspect-ratio:4/5)]:object-[50%_55%]"}`}
           style={{ filter: `brightness(${0.8 * (1 - dim)}) saturate(0.82)` }}
         />
       </picture>

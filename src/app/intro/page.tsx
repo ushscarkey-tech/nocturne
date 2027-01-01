@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { End } from "@/components/intro/End";
-import { SLIDES } from "@/components/intro/slides";
+import { Slide, TOTAL } from "@/components/intro/slides";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import type { Locale } from "@/core/types";
@@ -12,20 +11,18 @@ import { markIntroSeen } from "@/lib/intro";
 import { updateProfile } from "@/state/actions";
 import { useStore } from "@/state/store";
 
-const TOTAL = SLIDES.length + 1;
-
 const LABEL = {
-  ko: { skip: "건너뛰기", prev: "이전", next: "다음", keys: "화살표 키로 넘기고, F 키로 전체 화면을 켜요", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
-  en: { skip: "Skip", prev: "Back", next: "Next", keys: "Arrow keys to move, F for full screen", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
-  ja: { skip: "スキップ", prev: "前へ", next: "次へ", keys: "矢印キーで移動、Fキーで全画面", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
-  zh: { skip: "跳过", prev: "上一页", next: "下一页", keys: "方向键翻页，F 键全屏", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
+  ko: { start: "시작하기", skip: "건너뛰기", prev: "이전", next: "다음", keys: "화살표 키로 넘기고, F 키로 전체 화면을 켜요", language: "언어", slides: "슬라이드", slide: "슬라이드 {n}/{total}로 이동" },
+  en: { start: "Get started", skip: "Skip", prev: "Back", next: "Next", keys: "Arrow keys to move, F for full screen", language: "Language", slides: "Slides", slide: "Go to slide {n} of {total}" },
+  ja: { start: "はじめる", skip: "スキップ", prev: "前へ", next: "次へ", keys: "矢印キーで移動、Fキーで全画面", language: "言語", slides: "スライド", slide: "スライド {n}/{total} へ移動" },
+  zh: { start: "开始", skip: "跳过", prev: "上一页", next: "下一页", keys: "方向键翻页，F 键全屏", language: "语言", slides: "幻灯片", slide: "转到第 {n}/{total} 页" },
 } as const;
 
 const slideLabel = (template: string, n: number) => template.replace("{n}", String(n)).replace("{total}", String(TOTAL));
 
 /**
- * The intro: a short deck, trouble first, then what Nocturne does about it,
- * one part at a time. Works as a presentation too: arrow keys, space, a
+ * The guide: how to use it, four steps, each shown by the app's own parts.
+ * Works as a presentation too: arrow keys, space, a
  * clicker (Page Up/Down), swipes, F for full screen, `?s=5` to open on a slide.
  */
 export default function IntroPage() {
@@ -123,7 +120,7 @@ export default function IntroPage() {
 
       {/* The slides, stacked; only the current one is shown and running. */}
       <main className="relative min-h-0 flex-1">
-        {[...SLIDES, null].map((S, i) => {
+        {Array.from({ length: TOTAL }, (_, i) => {
           const active = i === index;
           return (
             <section
@@ -139,7 +136,17 @@ export default function IntroPage() {
                 visibility: Math.abs(i - index) > 1 ? "hidden" : "visible",
               }}
             >
-              {S ? <S active={active} /> : <End active={active} onStart={start} onRestart={() => go(0)} />}
+              <Slide
+                n={i}
+                active={active}
+                action={
+                  i === TOTAL - 1 ? (
+                    <Button variant="primary" size="lg" className="w-full md:w-auto md:min-w-48" onClick={start}>
+                      {l.start}
+                    </Button>
+                  ) : undefined
+                }
+              />
             </section>
           );
         })}

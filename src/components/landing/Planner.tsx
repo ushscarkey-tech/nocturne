@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { allocate } from "@/core/allocate";
 import { addGoal, parseScope } from "@/core/goal";
 import { createEmptyData } from "@/core/seed";
@@ -10,7 +10,8 @@ import { PROFILE_DEFAULTS, type DateKey } from "@/core/types";
 import { buttonClass } from "@/components/ui/Button";
 import { useI18n } from "@/i18n";
 import { saveGoalDraft } from "@/lib/goal-draft";
-import { useHydrated } from "@/lib/hooks";
+import { useHydrated, usePrefersReducedMotion } from "@/lib/hooks";
+import { useSeen } from "@/lib/scroll";
 import type { LandingCopy } from "./copy";
 
 /** Days shown one by one before the rest are counted. */
@@ -61,7 +62,17 @@ export function Planner({ c }: { c: LandingCopy }) {
   const [typed, setTyped] = useState<string | null>(null);
   const [days, setDays] = useState(12);
   const [hours, setHours] = useState(2);
-  const scope = typed ?? c.sampleScope;
+  // Until it is touched, the sample types itself in as it comes into view and the plan grows with it.
+  const [box, seen] = useSeen<HTMLDivElement>();
+  const still = usePrefersReducedMotion();
+  const [n, setN] = useState(0);
+  const all = c.sampleScope.length;
+  useEffect(() => {
+    if (!seen) return;
+    const id = setInterval(() => setN((x) => (x < all ? x + 1 : x)), 55);
+    return () => clearInterval(id);
+  }, [seen, all]);
+  const scope = typed ?? (still ? c.sampleScope : c.sampleScope.slice(0, n));
   const later = useDeferredValue(scope);
   const today = ready ? serviceDate(new Date()) : "2026-01-05";
   const result = useMemo(() => plan(later, days, hours, today), [later, days, hours, today]);
@@ -71,16 +82,16 @@ export function Planner({ c }: { c: LandingCopy }) {
   const hidden = result.list.length - head.length;
 
   function start() {
-    saveGoalDraft({ title: typed === null ? c.sampleGoal : "", targetDate: result.target, scope });
+    saveGoalDraft({ title: typed === null ? c.sampleGoal : "", targetDate: result.target, scope: typed ?? c.sampleScope });
     router.push("/welcome");
   }
 
   return (
-    <div className="mt-12 grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-24">
+    <div ref={box} className="grid min-h-[60rem] content-start gap-14 lg:min-h-[44rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-24">
       <div>
         <label className="block">
           <span className="text-[0.9375rem] text-mist">{c.scope}</span>
-          <textarea className="field mt-2 min-h-36 resize-none text-[1.125rem] leading-relaxed" value={scope} onChange={(e) => setTyped(e.target.value)} spellCheck={false} />
+          <textarea className="field mt-2 min-h-36 resize-none text-[1.125rem] leading-relaxed" value={scope} onFocus={() => typed === null && setTyped(c.sampleScope)} onChange={(e) => setTyped(e.target.value)} spellCheck={false} />
         </label>
         <Slider label={c.days} value={days} min={3} max={40} onChange={setDays} text={c.daysValue.replace("{n}", String(days))} />
         <Slider label={c.hours} value={hours} min={0.5} max={5} step={0.5} onChange={setHours} text={fmt.duration(hours * 60)} />
@@ -96,7 +107,7 @@ export function Planner({ c }: { c: LandingCopy }) {
             <ol className="relative mt-10">
               <span className="absolute bottom-7 left-[4px] top-7 w-px bg-lamp/60" aria-hidden />
               {head.map((d) => (
-                <li key={d.date} className="relative grid grid-cols-[9px_5rem_minmax(0,1fr)] gap-x-4 border-b border-rule-soft py-3.5">
+                <li key={d.date} className="relative grid animate-[deal_600ms_var(--ease-glide)_both] grid-cols-[9px_5rem_minmax(0,1fr)] gap-x-4 border-b border-rule-soft py-3.5">
                   <span className="mt-2 size-[9px] rounded-full border border-lamp bg-night-950" aria-hidden />
                   <span className="truncate text-mist">{fmt.relativeDay(today, d.date)}</span>
                   <span>
@@ -118,7 +129,7 @@ export function Planner({ c }: { c: LandingCopy }) {
             </ol>
           </>
         )}
-        <button type="button" onClick={start} disabled={result.count === 0} className={buttonClass("primary", "lg", "mt-8")}>
+        <button type="button" onClick={start} disabled={typed !== null && result.count === 0} className={buttonClass("primary", "lg", "mt-8")}>
           {c.keep}
         </button>
       </div>

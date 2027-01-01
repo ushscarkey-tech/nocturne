@@ -27,7 +27,7 @@ npm run dev          # http://localhost:3000
 
 With no configuration, everything is saved in your browser's local storage. The front page (`/`) is a
 working planner; what is typed there is carried into `/welcome`, which asks when you can study and
-what for. Sample data can be loaded from there. `/intro` is an optional six-slide introduction.
+what for. Sample data can be loaded from there. `/intro` is a four-step guide to using it.
 
 ### Cloud accounts (optional)
 

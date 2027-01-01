@@ -7,18 +7,20 @@ import type { LandingCopy } from "./copy";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 /** Photographs along the way, from the platform to the window. */
-const FRAMES = 22;
-const src = (kind: "d" | "p", i: number) => `${BASE}/landing/walk/${kind}_${String(i).padStart(2, "0")}.webp`;
+const FRAMES = 36;
+/** Screens that get the upright photographs. */
+export const UPRIGHT = "not all";
+export const frameSrc = (kind: "d" | "p", i: number) => `${BASE}/landing/walk/${kind}_${String(i).padStart(2, "0")}.webp`;
 
 /** Where each line stands along the way: in, full, out. */
 const LINES: [number, number, number, number][] = [
-  [-1, -0.5, 0.12, 0.26],
-  [0.3, 0.4, 0.52, 0.62],
-  [0.84, 0.93, 2, 3],
+  [0.0, 0.07, 0.24, 0.33],
+  [0.42, 0.5, 0.62, 0.7],
+  [0.86, 0.94, 2, 3],
 ];
 
 /**
- * The walk to the train: scrolling takes you along the wet platform, through
+ * The turn of the story: scrolling walks you along the wet platform, through
  * the door and to the seat. A run of path-traced frames, two at a time
  * blended by how far between them you are.
  */
@@ -33,8 +35,8 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
     const cv = canvas.current;
     const g = cv?.getContext("2d");
     if (!el || !cv || !g || reduced) return;
-    const phone = window.matchMedia("(max-aspect-ratio: 4/5)");
-    let kind: "d" | "p" = "d";
+    const phone = window.matchMedia(UPRIGHT);
+    let kind: "d" | "p" = phone.matches ? "p" : "d";
     let frames: (HTMLImageElement | null)[] = [];
     let at = -1;
     let raf = 0;
@@ -76,7 +78,8 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
       });
     };
     const step = () => {
-      const to = target();
+      // Comes to rest on a whole photograph, never between two.
+      const to = Math.round(target() * (FRAMES - 1)) / (FRAMES - 1);
       at = at < 0 || Math.abs(to - at) < 0.0004 ? to : at + (to - at) * 0.16;
       draw();
       raf = at === to ? 0 : requestAnimationFrame(step);
@@ -107,7 +110,7 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
         const i = order.shift();
         if (i === undefined || !live || mine !== kind) return;
         const img = new Image();
-        img.src = src(mine, i);
+        img.src = frameSrc(mine, i);
         try {
           await img.decode();
           into[i] = img;
@@ -120,16 +123,23 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
       await Promise.all([next(), next(), next(), next()]);
     };
     const turn = () => {
-      kind = "d";
+      kind = phone.matches ? "p" : "d";
       void load();
     };
     fit();
-    void load();
+    // A megabyte of photographs: fetched once the reader is on the way here.
+    const near = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      near.disconnect();
+      void load();
+    }, { rootMargin: "300% 0px" });
+    near.observe(el);
     window.addEventListener("scroll", wake, { passive: true });
     window.addEventListener("resize", fit);
     phone.addEventListener("change", turn);
     return () => {
       live = false;
+      near.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", wake);
       window.removeEventListener("resize", fit);
@@ -141,23 +151,13 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
     <section ref={root} className={reduced ? "relative h-dvh" : "relative h-[420vh]"}>
       <div className="sticky top-0 h-dvh overflow-hidden bg-night-950">
         <picture>
-          <img src={src("d", 0)} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+          <source media={UPRIGHT} srcSet={frameSrc("p", 0)} />
+          <img src={frameSrc("d", 0)} alt="" className="absolute inset-0 h-full w-full object-cover" />
         </picture>
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden />
         <div className="absolute inset-0 bg-[linear-gradient(rgb(8_9_10/0.55),transparent_24%,transparent_52%,rgb(8_9_10/0.82))]" />
 
-        <div
-          ref={(n) => {
-            lines.current[0] = n;
-          }}
-          className="absolute inset-x-0 bottom-0 mx-auto max-w-[80rem] px-6 pb-[max(3.5rem,env(safe-area-inset-bottom))] sm:px-10 lg:pb-16"
-        >
-          <h1 className="animate-[lit_1800ms_var(--ease-glide)_200ms_both] text-[clamp(2.75rem,9vw,7rem)] font-extralight leading-[1.08] tracking-[-0.02em] [word-break:keep-all]">{c.walk[0]}</h1>
-          <span className="mt-8 block h-10 w-px overflow-hidden bg-rule" aria-hidden>
-            <span className="block h-full w-full animate-[fall_2200ms_cubic-bezier(.5,0,.3,1)_infinite] bg-[linear-gradient(transparent,#fff0d2)]" />
-          </span>
-        </div>
-        {[1, 2].map((n) => (
+        {[0, 1, 2].map((n) => (
           <div
             key={n}
             ref={(el) => {
@@ -166,7 +166,7 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
             style={{ opacity: 0, visibility: "hidden" }}
             className="absolute inset-x-0 bottom-0 mx-auto max-w-[80rem] px-6 pb-[max(3.5rem,env(safe-area-inset-bottom))] text-center sm:px-10 lg:pb-16"
           >
-            <p className="text-[clamp(2rem,5vw,3.75rem)] font-extralight leading-tight [text-shadow:0_2px_30px_rgb(0_0_0/0.8)] [word-break:keep-all]">{c.walk[n]}</p>
+            <p className="whitespace-pre-line text-[clamp(2rem,5vw,3.75rem)] font-extralight leading-[1.25] tracking-[-0.02em] [text-shadow:0_2px_30px_rgb(0_0_0/0.8)] [word-break:keep-all]">{c.walk[n]}</p>
             {n === 2 && (
               <ButtonLink href={href} variant="primary" size="lg" className="mt-7 min-w-44">
                 {c.board}

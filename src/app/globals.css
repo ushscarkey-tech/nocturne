@@ -403,6 +403,10 @@ dialog[open]::backdrop {
   100% { transform: translate3d(0, -6%, 0); }
 }
 
+/* Walking slowly up to a photograph. */
+@keyframes approach {
+  to { transform: scale(1.14); }
+}
 /* A hairline drawn out from one end. */
 @keyframes rule-in {
   from { transform: scaleX(0); }

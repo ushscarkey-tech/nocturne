@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { board, lowFocus, needMoreTime } from "@/core/journey";
 import { addTask, ensureDay, type TaskDraft } from "@/core/ops";
 import { diffRoutes, type RouteDiff } from "@/core/routeDiff";
@@ -10,9 +10,8 @@ import { clock, serviceDate } from "@/core/time";
 import { PROFILE_DEFAULTS, type NocturneData, type RouteChange } from "@/core/types";
 import { useI18n } from "@/i18n";
 import { useFlip, useHydrated } from "@/lib/hooks";
+import { useSeen } from "@/lib/scroll";
 import type { LandingCopy } from "./copy";
-
-const H2 = "whitespace-pre-line text-[clamp(2.25rem,5.4vw,4.25rem)] font-extralight leading-[1.14] tracking-[-0.02em] [word-break:keep-all]";
 
 type Event = "none" | "more" | "low" | "urgent";
 const COLORS = ["#8fa9c4", "#c9986b", "#8fae94", "#a99bc4", "#d8b988"];
@@ -40,6 +39,14 @@ export function Night({ c }: { c: LandingCopy }) {
   const ready = useHydrated();
   const [event, setEvent] = useState<Event>("none");
   const list = useRef<HTMLOListElement>(null);
+  // The first slip happens by itself, so there is something to see before anything is pressed.
+  const [box, seen] = useSeen<HTMLDivElement>();
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!seen) return;
+    const id = setTimeout(() => !touched.current && setEvent("more"), 1500);
+    return () => clearTimeout(id);
+  }, [seen]);
 
   const { rows, diff, change, moved } = useMemo(() => {
     const start = new Date();
@@ -78,10 +85,9 @@ export function Night({ c }: { c: LandingCopy }) {
   ];
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-24">
+    <div ref={box} className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-24">
       <div>
-        <h2 className={H2}>{c.nightTitle}</h2>
-        <div className="mt-10 border-t border-rule" role="group">
+        <div className="border-t border-rule" role="group">
           {choices.map((x) => {
             const on = event === x.id;
             return (
@@ -89,7 +95,10 @@ export function Night({ c }: { c: LandingCopy }) {
                 key={x.id}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setEvent(on ? "none" : x.id)}
+                onClick={() => {
+                  touched.current = true;
+                  setEvent(on ? "none" : x.id);
+                }}
                 className={`group flex min-h-[4.25rem] w-full items-center justify-between border-b border-rule-soft text-left text-[1.25rem] font-light transition-colors ${on ? "text-lamp" : "text-paper-dim hover:text-paper"}`}
               >
                 {x.label}
