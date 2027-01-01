@@ -2,7 +2,6 @@ import type source from "../en/service";
 
 const service: Partial<Record<keyof typeof source, string>> = {
   "service.title": "공부 시간",
-  "service.weekSummary": "이 시간 안에서만 계획을 짜요.",
   "service.nextSevenDays": "앞으로 7일 동안 {min}",
   "service.everyWeek": "매주",
   "service.addWindow": "시간 추가",
@@ -10,7 +9,6 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.windowLabel": "{day} {start}~{end}{paused}",
   "service.addWindowOnDay": "{day}에 시간 추가",
   "service.oneOffChanges": "특정 날짜만",
-  "service.oneOffDescription": "시험 기간처럼 더 하거나 쉬는 날을 따로 정해요.",
   "service.extra": "추가",
   "service.extraTime": "하루 더 공부하기",
   "service.blockTime": "하루 비우기",
@@ -20,9 +18,7 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.day": "요일",
   "service.days": "요일",
   "service.daysLabel": "요일",
-  "service.lateNightsNote": "자정을 넘겨도 새벽 4시까지는 같은 날로 쳐요.",
   "service.running": "사용 중",
-  "service.pauseDescription": "지우지 않고 잠시 꺼 둘 수 있어요.",
   "service.paused": ", 꺼 둠",
   "service.date": "날짜",
   "service.from": "시작",

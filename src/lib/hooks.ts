@@ -94,3 +94,16 @@ export function useSettledFocus(ref: React.RefObject<HTMLElement | null>, enable
     return () => clearTimeout(timer);
   }, [ref, enabled, delayMs]);
 }
+
+/** Taller than wide: the seat is photographed differently for phones. */
+export function usePortrait(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia("(max-aspect-ratio: 4/5)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(max-aspect-ratio: 4/5)").matches,
+    () => true,
+  );
+}

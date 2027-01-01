@@ -7,7 +7,6 @@ const shell: Partial<Record<keyof typeof source, string>> = {
   "shell.lines": "目標",
   "shell.notSaved": "保存できませんでした。{error}。",
   "shell.preparingRoute": "今夜の計画を読み込んでいます",
-  "shell.settings": "設定",
   "shell.signalLost": "読み込めませんでした",
   "shell.tasks": "タスク",
   "shell.tonight": "今夜",

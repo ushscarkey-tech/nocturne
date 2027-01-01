@@ -13,7 +13,7 @@ export function routeSignature(items: RouteItem[]): string {
 }
 
 /**
- * The vertical train line. Stations are filled dots, stops are hollow,
+ * The vertical train line. Stations are rings, breaks are ticks,
  * a service pause breaks the line. Pure presentation.
  */
 export function RouteLine({
@@ -67,12 +67,12 @@ export function RouteRow({
   const { t, fmt } = useI18n();
   if (item.kind === "stop") {
     return (
-      <li data-flip={item.key} className="grid grid-cols-[3.25rem_1.5rem_1fr]" aria-label={t("route.stationStop", { min: item.minutes })}>
+      <li data-flip={item.key} className="grid grid-cols-[3.5rem_1.5rem_1fr]" aria-label={t("route.stationStop", { min: item.minutes })}>
         <span />
         <Rail first={first} last={last}>
-          <span className="h-2 w-2 rounded-full border border-haze bg-night-900" />
+          <span className="h-px w-2.5 bg-haze" />
         </Rail>
-        <p className={`eyebrow self-center text-mist ${compact ? "py-2" : "py-3"}`}>
+        <p className={`self-center text-[0.9375rem] text-mist ${compact ? "py-2" : "py-2.5"}`}>
           {t("route.stationStop", { min: item.minutes })}
         </p>
       </li>
@@ -80,14 +80,14 @@ export function RouteRow({
   }
   if (item.kind === "pause") {
     return (
-      <li data-flip={item.key} className="grid grid-cols-[3.25rem_1.5rem_1fr]" aria-label={t("route.servicePaused", { at: clock(item.until) })}>
+      <li data-flip={item.key} className="grid grid-cols-[3.5rem_1.5rem_1fr]" aria-label={t("route.servicePaused", { at: clock(item.until) })}>
         <span />
         <div className="relative flex h-full min-h-12 justify-center" aria-hidden>
           <span className="absolute top-0 h-3 w-px bg-rule" />
           <span className="absolute top-1/2 h-px w-3 bg-haze" />
           <span className="absolute bottom-0 h-3 w-px bg-rule" />
         </div>
-        <p className="eyebrow self-center py-4 text-mist">{t("route.servicePaused", { at: clock(item.until) })}</p>
+        <p className="self-center py-4 text-[0.9375rem] text-mist">{t("route.servicePaused", { at: clock(item.until) })}</p>
       </li>
     );
   }
@@ -99,22 +99,22 @@ export function RouteRow({
     <li
       data-flip={s.id}
       {...rowProps}
-      className={`group grid grid-cols-[3.25rem_1.5rem_1fr] transition-colors duration-150 ${highlight ? "animate-rise" : ""} ${rowProps?.className ?? ""}`}
+      className={`group grid grid-cols-[3.5rem_1.5rem_1fr] transition-colors duration-150 ${highlight ? "animate-rise" : ""} ${rowProps?.className ?? ""}`}
     >
       <time
         dateTime={s.plannedStart}
-        className={`pt-[0.95rem] tabular text-sm ${done ? "text-mist" : active ? "text-lamp" : "text-mist"}`}
+        className={`figure pt-[0.85rem] text-[1.125rem] leading-tight ${done ? "text-haze" : active ? "text-lamp" : "text-paper"}`}
       >
         {clock(s.plannedStart)}
       </time>
       <Rail first={first} last={last}>
         <span
-          className={`relative mt-[1.1rem] h-2.5 w-2.5 self-start rounded-full transition-colors duration-150 ${
+          className={`relative mt-[1.1rem] size-[9px] self-start rounded-full transition-colors duration-150 ${
             active
-              ? "bg-lamp shadow-[0_0_0_3px_rgba(224,176,104,0.16)]"
+              ? "bg-lamp shadow-[0_0_12px_2px_rgb(255_206_136/0.6)]"
               : done
                 ? "bg-haze"
-                : "bg-paper"
+                : "border border-paper bg-night-900"
           }`}
         >
           {active && <span className="absolute inset-0 animate-ping rounded-full bg-lamp/40" />}
@@ -122,23 +122,17 @@ export function RouteRow({
       </Rail>
       <div className={`flex min-w-0 items-start justify-between gap-3 ${compact ? "py-2.5" : "py-3.5"}`}>
         <div className="min-w-0">
-          <p className={`eyebrow ${active ? "text-lamp/90" : ""}`}>
-            {fmt.station(s.stationName)}
+          <p className={`truncate text-[1.125rem] leading-snug ${done ? "text-haze line-through decoration-1" : active ? "text-lamp" : ""}`}>
+            {task?.title ?? t("route.removedTask")}
             {s.locked && (
-              <span className="ml-2 inline-flex translate-y-[1px] text-mist" title={t("route.locked")}>
-                <Icon name="lock" size={11} aria-label={t("route.locked")} />
+              <span className="ml-2 inline-flex translate-y-0.5 text-mist" title={t("route.locked")}>
+                <Icon name="lock" size={15} aria-label={t("route.locked")} />
               </span>
             )}
           </p>
-          <p className={`mt-1 truncate ${compact ? "text-[0.95rem]" : "text-base"} ${done ? "text-mist line-through decoration-haze/60" : "text-paper"}`}>
-            {task?.title ?? t("route.removedTask")}
-          </p>
-          <p className="mt-0.5 text-sm text-mist tabular">
-            {done
-              ? `${fmt.duration(s.completedMinutes)} ${s.status === "partial" ? "· " + t("route.continuedLater") : t("route.completed")}`
-              : active
-                ? `${t("route.now")} · ${fmt.duration(s.plannedMinutes)}`
-                : fmt.duration(s.plannedMinutes)}
+          <p className="mt-0.5 truncate text-[0.9375rem] text-mist">
+            {fmt.station(s.stationName)} · {fmt.duration(done ? s.completedMinutes : s.plannedMinutes)}
+            {s.status === "partial" && ` · ${t("route.continuedLater")}`}
           </p>
         </div>
         {actions}

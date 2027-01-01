@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { summarizeJourney, ticketFace } from "@/core/stats";
 import { clock } from "@/core/time";
-import { CARRIAGES } from "@/components/journey/Boarding";
-import { Icon } from "@/components/ui/Icon";
+import type { CarriageId } from "@/core/types";
+import { Back } from "@/components/rail/Back";
+import { Plate } from "@/components/rail/Plate";
 import { Sheet } from "@/components/ui/Sheet";
 import { Ticket } from "@/components/ticket/Ticket";
 import { useData } from "@/state/store";
@@ -16,6 +16,8 @@ import { useI18n, type MessageKey } from "@/i18n";
  * The ticket arrives folded along its perforation and opens: the upper half
  * first, then the stub. With reduced motion it simply fades in.
  */
+const CAR: Record<CarriageId, MessageKey> = { quiet: "journey.quietCar", rain: "journey.rainCar", tunnel: "journey.tunnelCar", moon: "journey.moonCar" };
+
 const UNFOLD = `
 .nocturne-unfold article { perspective: 1100px; }
 .nocturne-unfold [data-ticket-part="main"] {
@@ -70,7 +72,6 @@ function TicketDetail() {
   const { t, tm, fmt } = useI18n();
   const params = useSearchParams();
   const id = params.get("id") ?? "";
-  const issued = params.get("issued") === "1";
   const data = useData();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const journey = data.journeys.find((j) => j.id === id);
@@ -94,67 +95,37 @@ function TicketDetail() {
 
   const details = (
     <>
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
-        <Stat
-          label={t("archive.statPlanned")}
-          value={fmt.duration(s.plannedMinutes)}
-        />
-        <Stat
-          label={t("archive.statFocused")}
-          value={fmt.duration(s.focusedMinutes)}
-        />
-        <Stat
-          label={t("archive.statStations")}
-          value={`${s.stationsCompleted} / ${s.stationsTotal}`}
-        />
-        <Stat
-          label={t("archive.statRouteChanges")}
-          value={String(journey.routeChanges)}
-        />
-        <Stat
-          label={t("archive.statDelay")}
-          value={delayed ? fmt.duration(delayed) : "—"}
-        />
-        <Stat
-          label={t("archive.statAheadOfSchedule")}
-          value={gained ? fmt.duration(gained) : "—"}
-        />
-        <Stat
-          label={t("archive.statCarriage")}
-          value={t(
-            (CARRIAGES.find((c) => c.id === journey.selectedCarriage)
-              ?.nameKey ?? "journey.quietCar") as MessageKey,
-          )}
-        />
-        <Stat
-          label={t("archive.statSeat")}
-          value={t("archive.carSeat", { car: journey.car, seat: journey.seat })}
-        />
+      <dl className="grid grid-cols-3 gap-x-6 gap-y-6">
+        <Stat label={t("archive.statFocused")} value={fmt.duration(s.focusedMinutes)} />
+        <Stat label={t("archive.statPlanned")} value={fmt.duration(s.plannedMinutes)} />
+        <Stat label={t("archive.statStations")} value={`${s.stationsCompleted}/${s.stationsTotal}`} />
+        {delayed > 0 && <Stat label={t("archive.statDelay")} value={fmt.duration(delayed)} />}
+        {gained > 0 && <Stat label={t("archive.statAheadOfSchedule")} value={fmt.duration(gained)} />}
+        {journey.routeChanges > 0 && <Stat label={t("archive.statRouteChanges")} value={String(journey.routeChanges)} />}
+        <Stat label={t("archive.statCarriage")} value={t(CAR[journey.selectedCarriage])} />
       </dl>
 
       <section
-        className="mt-10 border-t border-rule-soft pt-8"
+        className="mt-10"
         aria-labelledby="stations-title"
       >
-        <h3 id="stations-title" className="text-lg font-bold">
-          {t("archive.stations")}
-        </h3>
-        <ol className="mt-3 divide-y divide-rule-soft">
+        <Plate id="stations-title">{t("archive.stations")}</Plate>
+        <ol className="divide-y divide-rule-soft">
           {s.stations.map((st) => (
             <li
               key={st.id}
-              className="flex items-center justify-between gap-4 py-3.5 text-sm"
+              className="flex items-center justify-between gap-4 py-3.5"
             >
               <span className="min-w-0">
-                <span className="block truncate text-paper-dim">
+                <span className="block truncate">
                   {titleOf(st.taskId)}
                 </span>
-                <span className="eyebrow text-[0.8125rem] text-mist">
+                <span className="text-[0.9375rem] text-mist">
                   {fmt.station(st.stationName)} ·{" "}
                   {clock(st.actualStart ?? st.plannedStart)}
                 </span>
               </span>
-              <span className="shrink-0 text-right tabular text-[0.8125rem] text-mist">
+              <span className="shrink-0 text-right text-[0.9375rem] text-paper-dim">
                 {st.status === "done" || st.status === "partial"
                   ? fmt.duration(st.completedMinutes)
                   : t("archive.notReached")}
@@ -177,17 +148,15 @@ function TicketDetail() {
 
       {journey.changeLog.length > 0 && (
         <section className="mt-10" aria-labelledby="changes-title">
-          <h3 id="changes-title" className="eyebrow">
-            {t("archive.routeChanges")}
-          </h3>
+          <Plate id="changes-title">{t("archive.routeChanges")}</Plate>
           <ul className="mt-3 space-y-4">
             {journey.changeLog.map((c) => (
-              <li key={c.at} className="border-l border-rule pl-4 text-sm">
-                <p className="tabular text-[0.8125rem] text-mist">
+              <li key={c.at} className="border-l border-rule pl-4 text-[0.9375rem]">
+                <p className="figure text-mist">
                   {clock(c.at)}
                 </p>
                 {(c.messages ? c.messages.map(tm) : c.lines).map((l, i) => (
-                  <p key={i} className="mt-1 text-mist">
+                  <p key={i} className="mt-1 text-paper-dim">
                     {l}
                   </p>
                 ))}
@@ -207,12 +176,11 @@ function TicketDetail() {
       <BackLink />
       {/* Wide screens: the ticket at left, the journey it records at right. */}
       <div className="lg:mt-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-x-20 xl:gap-x-28">
-        <div className="lg:sticky lg:top-16">
-          <header className="mt-6 text-center">
-            <h1 className="font-display text-3xl leading-tight">
+        <div className="lg:sticky lg:top-28">
+          <header className="text-center">
+            <h1 className="font-display text-[1.75rem] leading-tight">
               {fmt.longDate(journey.date)}
             </h1>
-            {issued && <p className="mt-1 text-paper-dim">{t("archive.ticketIssued")}</p>}
           </header>
 
           <div className="nocturne-unfold mt-6 flex justify-center">
@@ -228,10 +196,9 @@ function TicketDetail() {
               type="button"
               onClick={() => setDetailsOpen(true)}
               aria-haspopup="dialog"
-              className="flex h-11 items-center gap-2 rounded-lg px-5 text-sm text-mist transition-colors duration-150 ease-[var(--ease-glide)] hover:text-paper"
+              className="min-h-11 px-5 text-mist transition-colors hover:text-paper"
             >
               {t("archive.journeyDetails")}
-              <Icon name="chevron" size={14} className="-rotate-90" />
             </button>
           </div>
         </div>
@@ -240,7 +207,6 @@ function TicketDetail() {
           className="hidden lg:block lg:pt-6"
           aria-label={t("archive.journeyDetails")}
         >
-          <h2 className="mb-6 text-lg font-bold">{t("archive.journeyDetails")}</h2>
           {details}
         </section>
       </div>
@@ -260,21 +226,14 @@ function TicketDetail() {
 
 function BackLink() {
   const { t } = useI18n();
-  return (
-    <Link
-      href="/archive"
-      className="inline-flex items-center gap-1 text-sm text-mist hover:text-paper"
-    >
-      <Icon name="back" size={16} /> {t("shell.archive")}
-    </Link>
-  );
+  return <Back href="/archive">{t("shell.archive")}</Back>;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="eyebrow text-[0.8125rem]">{label}</dt>
-      <dd className="mt-1.5 tabular text-base text-paper">{value}</dd>
+      <dt className="text-[0.9375rem] text-mist">{label}</dt>
+      <dd className="mt-0.5 text-[1.1875rem] font-light text-paper">{value}</dd>
     </div>
   );
 }

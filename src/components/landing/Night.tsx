@@ -12,8 +12,10 @@ import { useI18n } from "@/i18n";
 import { useFlip, useHydrated } from "@/lib/hooks";
 import type { LandingCopy } from "./copy";
 
+const H2 = "whitespace-pre-line text-[clamp(2.25rem,5.4vw,4.25rem)] font-extralight leading-[1.14] tracking-[-0.02em] [word-break:keep-all]";
+
 type Event = "none" | "more" | "low" | "urgent";
-const COLORS = ["#4fb3e8", "#f58a4b", "#7ccf6a", "#b79bf2", "#f0635f"];
+const COLORS = ["#8fa9c4", "#c9986b", "#8fae94", "#a99bc4", "#d8b988"];
 
 /** An evening from 19:00 to 22:30 on the app's own engine, ridden to 19:40. */
 function evening(titles: readonly string[], at: Date): NocturneData {
@@ -76,59 +78,55 @@ export function Night({ c }: { c: LandingCopy }) {
   ];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14">
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-24">
       <div>
-        <h2 className="text-3xl font-extrabold leading-tight tracking-[-0.03em] sm:text-[2.75rem]">{c.nightTitle}</h2>
-        <p className="mt-4 text-lg leading-relaxed text-paper-dim">{c.nightLead}</p>
-        <p className="mt-8 font-semibold">{c.nightAsk}</p>
-        <div className="mt-3 grid gap-2">
-          {choices.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              aria-pressed={event === x.id}
-              onClick={() => setEvent(event === x.id ? "none" : x.id)}
-              className={`min-h-14 rounded-xl px-5 text-left text-[1.0625rem] font-semibold transition-colors ${event === x.id ? "bg-paper text-night-950" : "bg-night-700 hover:bg-rule"}`}
-            >
-              {x.label}
-            </button>
-          ))}
+        <h2 className={H2}>{c.nightTitle}</h2>
+        <div className="mt-10 border-t border-rule" role="group">
+          {choices.map((x) => {
+            const on = event === x.id;
+            return (
+              <button
+                key={x.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setEvent(on ? "none" : x.id)}
+                className={`group flex min-h-[4.25rem] w-full items-center justify-between border-b border-rule-soft text-left text-[1.25rem] font-light transition-colors ${on ? "text-lamp" : "text-paper-dim hover:text-paper"}`}
+              >
+                {x.label}
+                <span className={`h-px transition-[width,background-color,box-shadow] duration-500 ${on ? "w-14 bg-[#ffe9c2] shadow-[0_0_12px_2px_rgb(255_206_136/0.7)]" : "w-5 bg-haze group-hover:w-9"}`} aria-hidden />
+              </button>
+            );
+          })}
         </div>
-        <button type="button" onClick={() => setEvent("none")} className={`mt-2 min-h-11 text-[0.9375rem] text-mist hover:text-paper ${event === "none" ? "invisible" : ""}`}>
-          {c.nightReset}
-        </button>
       </div>
 
-      <div className={`min-h-[25rem] rounded-2xl bg-night-850 p-5 sm:p-8 ${ready ? "" : "invisible"}`}>
-        <p className="min-h-14 text-lg font-bold leading-snug" aria-live="polite">
-          {change ? (change.messages ?? []).slice(0, 2).map((m, i) => (
-            <span key={i} className={i ? "block text-[0.9375rem] font-normal text-paper-dim" : "block"}>
+      <div className={`min-h-[30rem] lg:pt-4 ${ready ? "" : "invisible"}`}>
+        <p className="min-h-[3.25rem] text-paper-dim" aria-live="polite">
+          {change && (change.messages ?? []).slice(0, 2).map((m, i) => (
+            <span key={i} className="block animate-[deal_500ms_var(--ease-glide)_both]">
               {tm(m)}
             </span>
-          )) : t("scene.routeSheet")}
+          ))}
         </p>
-        <ol ref={list} className="relative mt-4">
-          {rows.map(({ s, title, color }, i) => {
+        <ol ref={list} className="relative mt-3 border-t border-rule">
+          {(ready ? rows : []).map(({ s, title, color }, i) => {
             const mark = diff?.marks[s.id];
             const running = s.status === "active";
             const done = s.status === "partial" || s.status === "done";
             return (
-              <li key={s.id} data-flip={s.taskId + (done ? "-done" : "")} className="relative grid grid-cols-[3.25rem_1.5rem_minmax(0,1fr)_auto] items-center gap-3 py-2">
-                {i < rows.length - 1 && <span className="absolute -bottom-4 left-[4.625rem] top-6 w-1.5 -translate-x-1/2 rounded-full bg-night-700" aria-hidden />}
-                <span className="tabular text-paper-dim">{clock(s.plannedStart)}</span>
-                <span className="relative h-6 w-6 rounded-full border-[5px] border-night-850" style={{ background: done ? "var(--color-haze)" : color }} aria-hidden />
-                <span className={`truncate font-semibold ${done ? "text-mist" : ""}`}>{title}</span>
-                <span className="text-right text-[0.9375rem] tabular">
-                  {running ? (
-                    <span className="font-semibold text-lamp">{c.nightNow}</span>
-                  ) : rows.slice(0, i).some((r) => r.s.taskId === s.taskId) ? (
-                    <span className="text-paper-dim">{t("scene.status.transfer")}</span>
+              <li key={s.id} data-flip={s.taskId + (done ? "-done" : "")} className="grid min-h-16 grid-cols-[4.5rem_9px_minmax(0,1fr)_auto] items-center gap-4 border-b border-rule-soft">
+                <span className={`figure text-[1.375rem] ${done ? "text-haze" : ""}`}>{clock(s.plannedStart)}</span>
+                <span className="size-[9px] rounded-full" style={running ? { background: "#ffe9c2", boxShadow: "0 0 12px 2px rgb(255 206 136 / .7)" } : { border: `1px solid ${done ? "var(--color-haze)" : color}` }} aria-hidden />
+                <span className={`truncate text-[1.0625rem] ${done ? "text-haze" : ""}`}>{title}</span>
+                <span className="text-right text-[0.9375rem]">
+                  {rows.slice(0, i).some((r) => r.s.taskId === s.taskId) ? (
+                    <span className="text-mist">{t("scene.status.transfer")}</span>
                   ) : mark?.kind === "later" ? (
                     <span className="text-signal">{t("scene.status.later", { min: mark.min })}</span>
                   ) : mark?.kind === "earlier" ? (
-                    <span className="text-moss-light">{t("scene.status.earlier")}</span>
+                    <span className="text-lamp">{t("scene.status.earlier")}</span>
                   ) : mark?.kind === "new" ? (
-                    <span className="font-semibold text-lamp">{t("scene.status.new")}</span>
+                    <span className="text-lamp">{t("scene.status.new")}</span>
                   ) : (
                     <span className="text-mist">{fmt.duration(done ? s.completedMinutes : s.plannedMinutes)}</span>
                   )}
@@ -138,17 +136,10 @@ export function Night({ c }: { c: LandingCopy }) {
           })}
         </ol>
         {moved.length > 0 && (
-          <div className="mt-5 border-t border-rule-soft pt-4">
-            <p className="text-[0.9375rem] text-mist">{c.nightTomorrow}</p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {moved.map((m) => (
-                <li key={m.taskId} className="flex items-center gap-2 rounded-lg bg-night-700 px-3 py-2 text-[0.9375rem]">
-                  <span className="h-1.5 w-4 rounded-full" style={{ background: m.color }} aria-hidden />
-                  {m.title}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <p className="mt-5 flex gap-4 text-mist">
+            <span>{c.nightMoved}</span>
+            <span className="text-paper-dim">{moved.map((m) => m.title).join(", ")}</span>
+          </p>
         )}
       </div>
     </div>

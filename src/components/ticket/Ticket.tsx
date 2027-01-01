@@ -3,7 +3,6 @@
 import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { ticketRowCount, ticketRows, type TicketFace, type TicketRowId } from "@/core/stats";
 import { seeded, stationLabel } from "@/core/stations";
-import { formatDuration } from "@/core/time";
 import type { CarriageId, Locale } from "@/core/types";
 import { useI18n } from "@/i18n";
 
@@ -19,7 +18,7 @@ const BANDS: Record<CarriageId, { band: string; deep: string }> = {
   moon: { band: "#b69a62", deep: "#8a7243" },
 };
 
-/** Small secondary labels in the traveller's language (Japanese when reading in English). */
+/** The small labels, in the traveller's language. */
 type LabelId = "dep" | "arr" | "car" | "seat" | "platform" | "stops" | "focused" | "planned" | "train";
 const SECONDARY: Record<Exclude<Locale, "en">, Record<LabelId, string>> = {
   ko: { dep: "출발", arr: "도착", car: "호차", seat: "좌석", platform: "승강장", stops: "정거장", focused: "집중", planned: "예정", train: "열차" },
@@ -30,15 +29,15 @@ const SECONDARY: Record<Exclude<Locale, "en">, Record<LabelId, string>> = {
 const ARRIVED: Record<Locale, string> = { en: "ARRIVED", ko: "도착", ja: "到着", zh: "到达" };
 
 const ENGLISH: Record<LabelId, string> = {
-  dep: "DEP",
-  arr: "ARR",
-  car: "CAR",
-  seat: "SEAT",
-  platform: "PLAT",
-  stops: "STOPS",
-  focused: "FOCUSED",
-  planned: "PLANNED",
-  train: "TRAIN",
+  dep: "Departs",
+  arr: "Arrives",
+  car: "Car",
+  seat: "Seat",
+  platform: "Platform",
+  stops: "Stops",
+  focused: "Focused",
+  planned: "Planned",
+  train: "Train",
 };
 
 /** Keyframes for the print-out and a shared class; React hoists and dedupes this by href. */
@@ -54,11 +53,6 @@ const KEYFRAMES = `
 type RowId = TicketRowId;
 
 export { ticketRowCount };
-
-function hexToRgba(hex: string, alpha: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
 
 function paperColors(hueShift: number) {
   const h = 38 + hueShift * 9;
@@ -107,7 +101,6 @@ export function Ticket({
   const band = BANDS[style] ?? BANDS.quiet;
   const paper = paperColors(face.hueShift);
   const sm = size === "sm";
-  const secondary = SECONDARY[locale === "en" ? "ja" : locale];
   const { rows, split } = ticketRows(size);
   const journey = face.kind !== "boarding";
 
@@ -128,11 +121,10 @@ export function Ticket({
   }, [face.serialLong, face.hueShift]);
 
 
-  const misregistration = `0.3px 0.15px 0 ${hexToRgba(band.band, 0.5)}`;
   const grain = `${uid}-grain`;
   const fibre = `${uid}-fibre`;
   const inkEdge = `${uid}-ink`;
-  const notch = "0.6em";
+  const notch = "0.42em";
 
   const cssVars = {
     "--tk-ink": INK,
@@ -160,10 +152,7 @@ export function Ticket({
   };
 
   const label = (id: LabelId, align: "left" | "right" = "left") => (
-    <span className={`flex items-baseline gap-[0.45em] whitespace-nowrap text-[0.5625em] leading-none tracking-[0.18em] ${align === "right" ? "justify-end" : ""}`}>
-      <span className="opacity-75">{ENGLISH[id]}</span>
-      <span className="font-sans tracking-[0.04em] opacity-55">{secondary[id]}</span>
-    </span>
+    <span className={`block whitespace-nowrap font-sans text-[0.6875em] leading-none opacity-70 ${align === "right" ? "text-right" : ""}`}>{locale === "en" ? ENGLISH[id] : SECONDARY[locale][id]}</span>
   );
 
   const field = (id: LabelId, value: string, i: number, span = 1) => (
@@ -196,10 +185,10 @@ export function Ticket({
     header: (
       <div className="flex items-start justify-between gap-[0.75em]">
         <div>
-          <p className="text-[0.8125em] font-semibold leading-none tracking-[0.42em]" style={{ opacity: variation.ink[0], textShadow: misregistration }}>
+          <p className="text-[0.875em] font-normal leading-none tracking-[0.34em]" style={{ opacity: variation.ink[0] }}>
             NOCTURNE
           </p>
-          <p className="mt-[0.55em] text-[0.5625em] leading-none tracking-[0.24em] text-[color:var(--tk-band-deep)]">
+          <p className="mt-[0.55em] text-[0.625em] leading-none tracking-[0.2em] text-[color:var(--tk-band-deep)]">
             NIGHT LINE · {face.carriage}
           </p>
         </div>
@@ -228,8 +217,8 @@ export function Ticket({
         <div>
           {label("dep")}
           <p
-            className={`mt-[0.2em] font-light leading-none tracking-[-0.01em] tabular ${sm ? "text-[1.75em]" : "text-[2.25em]"}`}
-            style={{ textShadow: misregistration, opacity: variation.ink[2] }}
+            className={`mt-[0.2em] font-light leading-none tracking-[-0.01em] tabular ${sm ? "text-[1.9em]" : "text-[2.5em]"}`}
+            style={{ opacity: variation.ink[2] }}
           >
             {face.departure}
           </p>
@@ -240,8 +229,8 @@ export function Ticket({
         <div className="text-right">
           {label("arr", "right")}
           <p
-            className={`mt-[0.2em] font-light leading-none tracking-[-0.01em] tabular ${sm ? "text-[1.75em]" : "text-[2.25em]"}`}
-            style={{ textShadow: misregistration, opacity: variation.ink[3] }}
+            className={`mt-[0.2em] font-light leading-none tracking-[-0.01em] tabular ${sm ? "text-[1.9em]" : "text-[2.5em]"}`}
+            style={{ opacity: variation.ink[3] }}
           >
             {face.arrival}
           </p>
@@ -249,7 +238,7 @@ export function Ticket({
       </div>
     ),
     route: (
-      <div className="flex items-center gap-[0.6em] text-[0.5625em] leading-none tracking-[0.16em]" style={{ opacity: variation.ink[4] }}>
+      <div className="flex items-center gap-[0.6em] font-sans text-[0.6875em] leading-none" style={{ opacity: variation.ink[4] }}>
         <span className="min-w-0 truncate">{stationLabel(face.from, locale)}</span>
         <span className="relative h-[0.08em] min-w-[1.5em] flex-1 bg-[color:var(--tk-ink)] opacity-40" aria-hidden>
           <span className="absolute -top-[0.22em] left-0 h-[0.52em] w-[0.52em] rounded-full bg-[color:var(--tk-ink)]" />
@@ -268,7 +257,7 @@ export function Ticket({
     grid2: (
       <div className="grid grid-cols-3 gap-[0.75em]">
         {field("platform", face.platform, 8)}
-        {field(journey ? "focused" : "planned", formatDuration(face.focused).toUpperCase(), 9, 2)}
+        {field(journey ? "focused" : "planned", fmt.duration(face.focused), 9, 2)}
       </div>
     ),
     gridSm: (
@@ -282,7 +271,7 @@ export function Ticket({
       <div>
         {marks()}
         <div className="mt-[0.7em] flex items-baseline justify-between gap-[0.5em]">
-          <p className="text-[0.5625em] font-semibold leading-none tracking-[0.3em]" style={{ opacity: variation.ink[8] }}>
+          <p className="text-[0.6875em] leading-none tracking-[0.16em]" style={{ opacity: variation.ink[8] }}>
             {face.status}
           </p>
           <p className="text-[0.8125em] leading-none tracking-[0.08em] text-[color:var(--tk-band-deep)] tabular">{face.completion}%</p>
@@ -292,7 +281,7 @@ export function Ticket({
       <div>
         {marks()}
         <div className="mt-[0.7em] flex items-baseline justify-between gap-[0.5em]">
-          <p className="text-[0.5625em] font-semibold leading-none tracking-[0.3em]">{face.status}</p>
+          <p className="text-[0.6875em] leading-none tracking-[0.16em]">{face.status}</p>
           <p className="text-[0.5em] leading-none tracking-[0.24em] text-[color:var(--tk-band-deep)]">ADMIT ONE</p>
         </div>
       </div>
@@ -308,11 +297,6 @@ export function Ticket({
           </div>
           <p className="text-[0.5em] leading-none tracking-[0.22em] opacity-75 tabular">No. {face.serialLong}</p>
         </div>
-        {/* The magnetic strip the gates read, printed across the stub. */}
-        <div
-          className={`mt-[0.7em] ${sm ? "h-[0.7em]" : "h-[0.95em]"} -mx-[1.375em] bg-[linear-gradient(180deg,#4b3a2b,#3b2d21_60%,#47372a)] opacity-[0.88]`}
-          aria-hidden
-        />
       </div>
     ),
   };
@@ -365,7 +349,7 @@ export function Ticket({
     <article
       aria-label={ariaLabel}
       data-ticket={face.kind}
-      className={`relative w-full select-none font-mono ${
+      className={`relative w-full select-none font-sign ${
         size === "lg" ? "max-w-[20rem] text-[1rem]" : size === "md" ? "max-w-[15rem] text-[0.75rem]" : "text-[0.8rem]"
       } ${className}`}
       style={cssVars}
@@ -393,9 +377,8 @@ export function Ticket({
       </svg>
 
       {/* Upper half: the ticket proper. */}
-      <div data-ticket-part="main" className="relative overflow-hidden rounded-t-[0.7em]" style={partStyle("bottom")}>
-        <div className="h-[0.34em] bg-[color:var(--tk-band)]" aria-hidden />
-        <div className="h-[0.06em] bg-[color:var(--tk-band)] opacity-50 mt-[0.14em]" aria-hidden />
+      <div data-ticket-part="main" className="relative overflow-hidden rounded-t-[0.2em]" style={partStyle("bottom")}>
+        <div className="h-[0.2em] bg-[color:var(--tk-band)]" aria-hidden />
         {texture}
         <div className={`relative ${sm ? "px-[1.15em] pb-[1em] pt-[0.9em]" : "px-[1.375em] pb-[1.15em] pt-[1.05em]"}`}>
           {rows.slice(0, split).map((id, i) => renderRow(id, i))}
@@ -413,7 +396,7 @@ export function Ticket({
       </div>
 
       {/* Lower half: the stub, behind the perforation. */}
-      <div data-ticket-part="stub" className="relative overflow-hidden rounded-b-[0.7em]" style={partStyle("top")}>
+      <div data-ticket-part="stub" className="relative overflow-hidden rounded-b-[0.2em]" style={partStyle("top")}>
         {texture}
         <div
           className="absolute top-0 border-t-[0.09em] border-dashed border-[rgba(29,34,38,0.34)]"

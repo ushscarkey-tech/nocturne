@@ -11,7 +11,6 @@ const onboarding: Partial<Record<keyof typeof source, string>> = {
   "onboarding.skip": "跳过",
   "onboarding.sample": "先用示例看看",
   "onboarding.next": "下一步",
-  "onboarding.whenHint": "只在这段时间里安排计划。以后可以按星期分别调整。",
 };
 
 export default onboarding;

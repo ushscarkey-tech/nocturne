@@ -41,6 +41,13 @@ export interface Profile {
   skyMode?: "local" | "journey";
 }
 
+/** One line of a task's checklist. Steps carry no time: ticking them never changes the plan. */
+export interface Step {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 export interface Task {
   id: string;
   userId: string;
@@ -67,6 +74,8 @@ export interface Task {
   recurrence: Recurrence | null;
   status: TaskStatus;
   lineId: string | null;
+  /** Checklist, in order. Missing on tasks that never had one. */
+  steps?: Step[];
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   completedAt: ISODateTime | null;
@@ -232,6 +241,18 @@ export const PROFILE_DEFAULTS = {
   shortStops: false,
 };
 
+function isStep(value: unknown): value is Step {
+  const s = value as Step | null;
+  return typeof s === "object" && s !== null && typeof s.id === "string" && typeof s.title === "string" && typeof s.done === "boolean";
+}
+
+/** A task with a readable checklist, or without the field (never `undefined`, which Firestore refuses). */
+function withSteps(task: Task): Task {
+  const { steps, ...rest } = task;
+  const list = Array.isArray(steps) ? steps.filter(isStep) : [];
+  return list.length > 0 ? { ...rest, steps: list } : rest;
+}
+
 /** Fill fields added after a record was saved, so old data keeps working. */
 export function normalizeData(data: NocturneData): NocturneData {
   // A collection that is missing or not a list (a partial write, an old or
@@ -255,7 +276,7 @@ export function normalizeData(data: NocturneData): NocturneData {
             ? data.profile.createdAt
             : null,
     },
-    tasks: tasks.map((t) => ({ ...t, userEstimatedMinutes: t.userEstimatedMinutes ?? null })),
+    tasks: tasks.map((t) => withSteps({ ...t, userEstimatedMinutes: t.userEstimatedMinutes ?? null })),
     windows: list<StudyWindow>(data.windows),
     sessions: list<StudySession>(data.sessions).map((s) => ({ ...s, endedBy: s.endedBy ?? null, extendedMinutes: s.extendedMinutes ?? 0 })),
     lines: list<Line>(data.lines),

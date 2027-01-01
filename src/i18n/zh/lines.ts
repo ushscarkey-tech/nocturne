@@ -3,7 +3,6 @@ import type source from "../en/lines";
 const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.title": "目标",
   "lines.newLine": "新目标",
-  "lines.noLines": "选一场考试或一份作业，写下要完成的内容。会分配到剩下的日子里，并告诉你什么时候完成。",
   "lines.progress": "进度",
   "lines.tasksOnThisLine": "任务",
   "lines.attach": "添加",
@@ -19,7 +18,6 @@ const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.detach": "移出",
   "lines.lineName": "名称",
   "lines.targetDate": "日期",
-  "lines.targetDateHint": "考试当天，或提交的日期。",
   "lines.notes": "备注",
   "lines.nameRequired": "请填写目标名称。",
   "lines.back": "目标",

@@ -1,7 +1,7 @@
 const quickadd = {
   "quickadd.title": "New task",
   "quickadd.placeholder": "What do you need to do?",
-  "quickadd.example": "e.g. Physics workbook by Friday, about 2 hours",
+  "quickadd.example": "Physics workbook by Friday, 2 hours",
   "quickadd.task": "Task",
   "quickadd.deadline": "Deadline",
   "quickadd.estimate": "Time",
@@ -15,7 +15,6 @@ const quickadd = {
   "quickadd.fullForm": "Fill in each field",
   "quickadd.confirm": "Add",
   "quickadd.confirmInbox": "Add without a time",
-  "quickadd.inboxHint": "Without a time, this won't be in your plan.",
   "quickadd.added": "Added",
   "quickadd.addedInbox": "Set a time to put it in your plan",
   "quickadd.daily": "Daily",
@@ -32,10 +31,6 @@ const quickadd = {
   "quickadd.keep": "Keep {min}",
   "quickadd.inUse": "Now",
   "quickadd.revert": "Go back to {min}",
-  "quickadd.feelTitle": "What kind of task is it?",
-  "quickadd.feelFromSimilar": "Filled in from a similar task ({task}). Change anything that's different.",
-  "quickadd.feelFromText": "Taken from what you wrote.",
-  "quickadd.feelWhy": "This helps decide tonight's order. When your focus is low, easy tasks you want to do come first. When you're sharp, hard and important ones do.",
   "quickadd.save": "Save",
   "quickadd.skip": "Skip",
 } as const;

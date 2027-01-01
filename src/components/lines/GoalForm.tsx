@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useDeferredValue, useMemo, useState, type FormEvent } from "react";
 import { arrivalForecast } from "@/core/arrival";
 import { stopsOf } from "@/core/availability";
-import { addGoal, goalStatus, parseScope, reviewMinutes, type GoalDraft } from "@/core/goal";
+import { addGoal, goalStatus, parseScope, type GoalDraft } from "@/core/goal";
 import { forecast } from "@/core/planner";
 import { diffDays, serviceDate } from "@/core/time";
 import type { Line } from "@/core/types";
@@ -70,10 +70,10 @@ export function GoalForm({ onDone, initial }: { onDone: (line: Line) => void; /*
         </Field>
       </div>
       <div>
-        <p className="text-[0.9375rem] font-medium text-paper-dim">{t("goal.scopeQ")}</p>
+        <p className="mb-1.5 text-[0.9375rem]">{t("goal.scopeQ")}</p>
         <ScopeField text={text} onText={setText} each={each} onEach={setEach} items={items} />
       </div>
-      {canReview && <Toggle checked={review} onChange={setReview} label={t("goal.review")} description={t("goal.reviewNote", { min: reviewMinutes(items) })} />}
+      {canReview && <Toggle checked={review} onChange={setReview} label={t("goal.review")} />}
       {goal.targetDate && items.length > 0 && <Preview goal={goal} />}
       {error && (
         <p role="alert" className="text-[0.9375rem] text-signal">
@@ -100,29 +100,24 @@ function Preview({ goal }: { goal: GoalDraft }) {
     return goalStatus(next.line, next.data.tasks, arrivalForecast(f, next.data.tasks, today), today);
   }, [data, key]);
 
-  if (!data.windows.some((w) => w.enabled && w.kind === "available")) {
+  const noHours = !data.windows.some((w) => w.enabled && w.kind === "available");
+  if (noHours) {
     return (
-      <div className="rounded-lg bg-night-800 p-4 text-[0.9375rem] text-paper-dim">
-        {t("goal.noTime")}{" "}
-        <Link href="/service" className="font-medium text-paper underline underline-offset-4">
-          {t("goal.setTime")}
-        </Link>
-      </div>
+      <Link href="/service" className="block border-y border-rule py-3.5 text-lamp">
+        {t("goal.noTime")} ▸
+      </Link>
     );
   }
-  const early = status.finishes && goal.targetDate ? diffDays(status.finishes, goal.targetDate) : 0;
+  // What the board over the gate would say about it.
   const short = status.state === "short";
   return (
-    <div className={`rounded-lg p-4 ${short ? "bg-signal/15" : "bg-night-700"}`} aria-live="polite">
-      <p className="text-lg font-bold">
-        {short ? t("goal.short", { min: status.short }) : t("goal.fits", { date: status.finishes ? fmt.longDate(status.finishes) : fmt.longDate(goal.targetDate!) })}
-      </p>
-      <p className="mt-1 text-[0.9375rem] leading-relaxed text-paper-dim">
+    <div className="" aria-live="polite">
+      <p className={`border-y border-rule py-3.5 text-[1.0625rem] ${short ? "text-signal" : ""}`}>
         {short
-          ? t("goal.shortNote", { date: fmt.shortDate(goal.targetDate!) })
-          : early > 0
-            ? t("goal.fitsNote", { min: status.perDay, n: early })
-            : t("goal.fitsNoteDay", { min: status.perDay })}
+          ? t("goal.short", { min: status.short })
+          : status.finishes
+            ? `${t("goal.fits", { date: fmt.shortDate(status.finishes) })} · ${t("goal.perDay", { min: status.perDay })}`
+            : t("goal.left", { min: status.left })}
       </p>
     </div>
   );

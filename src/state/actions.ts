@@ -75,8 +75,25 @@ export function updateTask(id: string, patch: ops.TaskPatch) {
 
 export function completeTask(id: string) {
   const { data, change } = ops.finishTask(current(), id, new Date());
-  commit(data, change);
+  undoable(data, change, "complete", id);
 }
+
+/** Commit a completed or deleted task so that `undoLast` can take it back. */
+function undoable(next: NocturneData, change: RouteChange | null, kind: "complete" | "delete", taskId: string) {
+  const title = current().tasks.find((t) => t.id === taskId)?.title ?? "";
+  useStore.getState().commitUndoable(next, change, { kind, taskId, title });
+}
+
+/** Take back the last completed or deleted task. False when there is nothing to undo any more. */
+export const undoLast = (): boolean => useStore.getState().undoLast();
+/** Forget what could be undone (the offer has timed out). */
+export const clearUndo = (): void => useStore.getState().clearUndo();
+
+// Steps: a checklist inside a task. Ticking one changes no minutes and no route.
+export const addStep = (taskId: string, title: string) => commit(ops.addStep(current(), taskId, title, new Date()));
+export const toggleStep = (taskId: string, stepId: string) => commit(ops.toggleStep(current(), taskId, stepId, new Date()));
+export const removeStep = (taskId: string, stepId: string) => commit(ops.removeStep(current(), taskId, stepId, new Date()));
+export const renameStep = (taskId: string, stepId: string, title: string) => commit(ops.renameStep(current(), taskId, stepId, title, new Date()));
 
 /**
  * Use a calibrated estimate. The traveller's own number is kept so they can
@@ -85,32 +102,15 @@ export function completeTask(id: string) {
 export function applySuggestedEstimate(id: string, minutes: number) {
   const t = current().tasks.find((x) => x.id === id);
   if (!t || minutes === t.estimatedMinutes) return;
-  const delta = minutes - t.estimatedMinutes;
   const own = t.userEstimatedMinutes ?? t.estimatedMinutes;
-  commitTaskEstimate(id, {
-    estimatedMinutes: minutes,
-    remainingMinutes: Math.max(0, t.remainingMinutes + delta),
-    userEstimatedMinutes: own === minutes ? null : own,
-  });
+  updateTask(id, { estimatedMinutes: minutes, userEstimatedMinutes: own === minutes ? null : own });
 }
 
 /** Back to the traveller's own estimate. */
 export function revertEstimate(id: string) {
   const t = current().tasks.find((x) => x.id === id);
   if (!t || t.userEstimatedMinutes === null) return;
-  const delta = t.userEstimatedMinutes - t.estimatedMinutes;
-  commitTaskEstimate(id, {
-    estimatedMinutes: t.userEstimatedMinutes,
-    remainingMinutes: Math.max(0, t.remainingMinutes + delta),
-    userEstimatedMinutes: null,
-  });
-}
-
-function commitTaskEstimate(id: string, patch: Pick<Task, "estimatedMinutes" | "remainingMinutes" | "userEstimatedMinutes">) {
-  const data = current();
-  const tasks = data.tasks.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: iso(new Date()) } : t));
-  const { data: next, change } = replan({ ...data, tasks }, "task-change");
-  commit(next, change);
+  updateTask(id, { estimatedMinutes: t.userEstimatedMinutes, userEstimatedMinutes: null });
 }
 
 /** The estimate ran out but the work isn't finished: add time and re-plan. */
@@ -121,15 +121,8 @@ export function addTaskTime(id: string, minutes: number) {
 }
 
 export function reopenTask(id: string) {
-  const data = current();
-  const now = iso(new Date());
-  const tasks = data.tasks.map((t) =>
-    t.id === id
-      ? { ...t, status: "active" as const, remainingMinutes: Math.max(t.remainingMinutes, 30), completedAt: null, updatedAt: now }
-      : t,
-  );
-  const { data: next, change } = replan({ ...data, tasks }, "task-change");
-  commit(next, change);
+  const { data, change } = ops.reopenTask(current(), id, new Date());
+  commit(data, change);
 }
 
 /** Log progress done outside Nocturne (partial completion). */
@@ -140,7 +133,8 @@ export function logProgress(id: string, minutes: number) {
 }
 
 export function deleteTask(id: string) {
-  run((d, now) => engine.removeTask(d, id, now));
+  const { data, change } = engine.removeTask(current(), id, new Date());
+  undoable(data, change, "delete", id);
 }
 
 // ---------------------------------------------------------------------------
@@ -223,7 +217,10 @@ export function deleteLine(id: string) {
 
 export function attachTask(taskId: string, lineId: string | null) {
   const data = current();
-  commit({ ...data, tasks: data.tasks.map((t) => (t.id === taskId ? { ...t, lineId, updatedAt: iso(new Date()) } : t)) });
+  const now = new Date();
+  const tasks = data.tasks.map((t) => (t.id === taskId ? { ...t, lineId, updatedAt: iso(now) } : t));
+  // Work that joins a dated goal is due before it.
+  commit(ops.alignDeadlines({ ...data, tasks }, serviceDate(now)));
 }
 
 // ---------------------------------------------------------------------------
@@ -280,18 +277,8 @@ export function doNow(id: string) {
 }
 
 export function resizeSession(id: string, delta: number) {
-  const data = current();
-  const s = data.sessions.find((x) => x.id === id);
-  const task = data.tasks.find((t) => t.id === s?.taskId);
-  if (!s || !task || s.status !== "planned") return;
-  const otherToday = data.sessions
-    .filter((x) => x.taskId === task.id && x.id !== id && x.status === "planned" && x.date === s.date)
-    .reduce((a, x) => a + x.workMinutes, 0);
-  const ceiling = task.recurrence ? task.estimatedMinutes * 2 : Math.max(10, task.remainingMinutes - otherToday);
-  const minutes = Math.max(10, Math.min(ceiling, s.plannedMinutes + delta));
-  const next = patchSession(data, id, { plannedMinutes: minutes, workMinutes: minutes });
-  const { data: retimed, change } = replan(next, "edit", { mode: "retime" });
-  commit(retimed, change);
+  const { data, change } = ops.resizeStation(current(), id, delta, new Date());
+  commit(data, change);
 }
 
 export type MoveProblem = ops.MoveProblem;

@@ -5,9 +5,10 @@ import { useState } from "react";
 import { journeyFor } from "@/core/journey";
 import { clock, isHM, serviceDate } from "@/core/time";
 import type { FocusLevel } from "@/core/types";
+import { Back } from "@/components/rail/Back";
+import { PassingLine } from "@/components/rail/StationHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { FocusPicker } from "@/components/ui/controls";
-import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { RouteEditor } from "@/components/route/RouteEditor";
 import { useNow } from "@/lib/hooks";
@@ -29,7 +30,7 @@ import { useI18n } from "@/i18n";
 type StationItem = Extract<RouteItem, { kind: "station" }>;
 
 export default function RoutePage() {
-  const { t, fmt } = useI18n();
+  const { t } = useI18n();
   const data = useData();
   const now = useNow(30_000);
   const today = serviceDate(now);
@@ -48,96 +49,44 @@ export default function RoutePage() {
   const nightOver = journey?.phase === "final";
 
   return (
-    <div>
-      <Link
-        href="/tonight"
-        className="inline-flex items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
-      >
-        <Icon name="back" size={16} /> {t("shell.tonight")}
-      </Link>
-
-      <header className="mt-8 flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <h1 className="font-display text-3xl leading-tight">
-            {t("route.routeTitle")}
-          </h1>
+    <div className="mx-auto max-w-[46rem]">
+      <Back href="/tonight">{t("shell.tonight")}</Back>
+      <header>
+        <div className="flex items-end justify-between gap-5">
+          <h1 className="font-display text-[2rem] leading-none lg:text-[2.5rem]">{t("route.routeTitle")}</h1>
           {summary.departure && summary.arrival && (
-            <p className="mt-4 tabular text-[0.9375rem] text-paper-dim lg:hidden">
-              {clock(summary.departure)} <span className="text-mist">→</span>{" "}
-              {clock(summary.arrival)}
-              <span className="ml-3 text-mist">
-                {t("common.nStations", { n: summary.stations })} ·{" "}
-                {fmt.duration(summary.plannedMinutes)}
-              </span>
+            <p className="figure whitespace-nowrap text-[1.5rem] leading-none text-paper-dim">
+              {clock(summary.departure)}–{clock(summary.arrival)}
             </p>
           )}
         </div>
-        {!nightOver && summary.remaining > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setOptimizing(true)}
-          >
-            <Icon name="spark" size={15} /> {t("route.optimizeRoute")}
-          </Button>
-        )}
+        <PassingLine className="mt-5" />
       </header>
 
-      {/* Wide screens: the stations at left, the night at a glance at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-12">
-        {items.length === 0 ? (
-          <p className="mt-12 text-[0.9375rem] text-mist">{t("route.noStations")}</p>
-        ) : (
-          <div className="mt-10">
-            <RouteEditor
-              items={items}
-              onReorder={reorderRoute}
-              onOpen={(item) => setSelectedId(item.session.id)}
-            />
-            <p className="mt-6 text-sm leading-relaxed text-mist">
-              {t("route.dragToReorder")}
-            </p>
-          </div>
-        )}
+      {items.length === 0 ? (
+        <p className="pt-[18vh] text-center text-mist">{t("route.noStations")}</p>
+      ) : (
+        <div className="mt-6">
+          <RouteEditor items={items} onReorder={reorderRoute} onOpen={(item) => setSelectedId(item.session.id)} />
+        </div>
+      )}
 
-        {(summary.departure || (!nightOver && summary.next)) && (
-          <aside className="mt-10 lg:sticky lg:top-16 lg:rounded-xl lg:bg-night-850 lg:p-7">
-            {summary.departure && summary.arrival && (
-              <div className="hidden lg:block">
-                <p className="tabular text-[2.5rem] font-bold leading-none text-paper">
-                  {clock(summary.departure)}
-                  <span className="px-3 text-2xl text-mist">→</span>
-                  <span className="text-paper">{clock(summary.arrival)}</span>
-                </p>
-                <p className="mt-3 tabular text-[0.9375rem] text-mist">
-                  {t("common.nStations", { n: summary.stations })} ·{" "}
-                  {fmt.duration(summary.plannedMinutes)}
-                </p>
-              </div>
-            )}
-            {!nightOver && summary.next && (
-              <ButtonLink
-                href="/journey"
-                variant="primary"
-                size="lg"
-                className="lg:mt-8 lg:w-full"
-              >
-                {riding ? t("route.returnToJourney") : t("route.boardTrain")}
-              </ButtonLink>
-            )}
-          </aside>
-        )}
-      </div>
+      {!nightOver && summary.remaining > 0 && (
+        <div className="mt-8 flex items-center gap-6">
+          <ButtonLink href={riding ? "/journey" : "/tonight"} variant="primary">
+            {t(riding ? "route.returnToJourney" : "rail.toSeat")}
+          </ButtonLink>
+          <Button variant="ghost" size="sm" className="!px-0" onClick={() => setOptimizing(true)}>
+            {t("route.optimizeRoute")}
+          </Button>
+        </div>
+      )}
 
       <Sheet
         open={optimizing}
         onClose={() => setOptimizing(false)}
         title={t("route.optimizeRoute")}
-        note={t("route.howAreYouTonight")}
       >
-        <p className="mb-6 text-[0.9375rem] leading-relaxed text-mist">
-          {t("route.optimizeHelp")}
-        </p>
         <FocusPicker
           value={focus}
           onChange={setFocus}
@@ -211,16 +160,15 @@ function StationSheet({
         <div className="space-y-8">
           <div className="grid grid-cols-2 gap-3">
             <Button variant="secondary" onClick={act(() => doNow(s.id), true)}>
-              <Icon name="play" size={15} /> {t("route.doNext")}
+              {t("route.doNext")}
             </Button>
             <Button variant="secondary" onClick={act(() => toggleLock(s.id))}>
-              <Icon name={s.locked ? "unlock" : "lock"} size={15} />{" "}
               {s.locked ? t("route.unlockTime") : t("route.lockTime")}
             </Button>
           </div>
 
           <div>
-            <p className="eyebrow">{t("route.length")}</p>
+            <p className="text-[0.9375rem] text-mist">{t("route.length")}</p>
             <div className="mt-3 flex items-center justify-between gap-2">
               <Button
                 variant="quiet"
@@ -238,7 +186,7 @@ function StationSheet({
               >
                 −5
               </Button>
-              <span className="tabular text-lg" aria-live="polite">
+              <span className="text-[1.25rem] font-light" aria-live="polite">
                 {fmt.duration(s.plannedMinutes)}
               </span>
               <Button
@@ -261,7 +209,7 @@ function StationSheet({
           </div>
 
           <div>
-            <label className="eyebrow" htmlFor="move-time">
+            <label className="text-[0.9375rem] text-mist" htmlFor="move-time">
               {t("route.moveToTime")}
             </label>
             <div className="mt-2 flex items-end gap-3">
@@ -276,7 +224,7 @@ function StationSheet({
                 }}
                 aria-invalid={moveError ? true : undefined}
                 aria-describedby={moveError ? "move-error" : undefined}
-                className="field max-w-36 tabular text-lg"
+                className="field figure max-w-36 text-[1.375rem]"
               />
               <Button
                 variant="secondary"

@@ -1,10 +1,8 @@
 const conflict = {
-  "conflict.routeConflict": "Not enough time",
   "conflict.notEnoughTime": "There isn't enough study time before {date}.",
   "conflict.addStudyTime": "Add study time",
   "conflict.resolveTitle": "Make up the time",
   "conflict.clearTitle": "Everything fits",
-  "conflict.eyebrow": "Study hours vs deadlines",
   "conflict.required": "Needed",
   "conflict.available": "Available",
   "conflict.shortfall": "Short by",
@@ -13,7 +11,6 @@ const conflict = {
   "conflict.delayToSomeday": "Remove deadline",
   "conflict.done": "Done",
   "conflict.everythingFits": "Everything now finishes before its deadline.",
-  "conflict.resolutionNote": "Less important tasks come first. Add study time, cut some work, or move a deadline back.",
   "conflict.rescueLead": "You're {min} short by {date}. Here's how to finish everything.",
   "conflict.rescueLeadPartial": "You're {min} short by {date}. This makes up as much of it as possible.",
   "conflict.rescueReplan": "Rebuild tonight's route and everything fits.",

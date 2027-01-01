@@ -1,57 +1,71 @@
 "use client";
 
 import { useEffect } from "react";
-import { useStore } from "@/state/store";
-import { Icon } from "@/components/ui/Icon";
-import { useI18n } from "@/i18n";
 import { isRouteChange } from "@/components/journey/SignalChange";
+import { useI18n } from "@/i18n";
+import { clearUndo, undoLast } from "@/state/actions";
+import { useStore } from "@/state/store";
+import { sfx } from "@/audio/sfx";
 
-/** "Route updated" and other quiet announcements. */
+const UNDO_MS = 7000;
+
+/**
+ * Announcements, and the way back from a task just finished or deleted.
+ */
 export function NoticeToast({ placement = "tabs" }: { placement?: "tabs" | "immersive" }) {
   const { t, tm } = useI18n();
   const stored = useStore((s) => s.notice);
   const dismiss = useStore((s) => s.dismissNotice);
-  // On the train, route changes are shown in the scene (SignalChange).
+  const undo = useStore((s) => s.undo);
+  // On the train, route changes have a board of their own (SignalChange).
   const notice = placement === "immersive" && isRouteChange(stored) ? null : stored;
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(dismiss, notice.tone === "error" ? 12_000 : 9_000);
+    const timer = setTimeout(dismiss, notice.tone === "error" ? 12_000 : 7_000);
     return () => clearTimeout(timer);
   }, [notice, dismiss]);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => clearUndo(), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  const lines = notice ? (notice.messages ? notice.messages.map(tm) : notice.lines) : [];
+  const text = undo
+    ? t(undo.kind === "complete" ? "rail.undone.complete" : "rail.undone.delete", { title: undo.title })
+    : notice
+      ? [notice.headlineKey && lines.length ? "" : notice.headlineKey ? tm({ key: notice.headlineKey }) : notice.headline, ...lines].filter(Boolean).join(" ")
+      : "";
 
   return (
     <div
       aria-live="polite"
-      className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4 ${
-        placement === "tabs" ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))]" : "top-[max(3.5rem,calc(env(safe-area-inset-top)+3rem))]"
+      className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${
+        placement === "tabs" ? "top-[max(0.75rem,env(safe-area-inset-top))] lg:top-20" : "top-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))]"
       }`}
     >
-      {notice && (
+      {text && (
         <div
-          key={notice.id}
+          key={undo ? undo.at : notice!.id}
           role="status"
-          className="pointer-events-auto w-full max-w-md animate-rise rounded-lg border border-rule bg-night-850/95 px-5 py-4 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur"
+          className="lacquer pointer-events-auto flex w-full max-w-md animate-[hang_700ms_var(--ease-glide)_both] items-stretch rounded-[4px]"
         >
-          <div className="flex items-start gap-3">
-            <span
-              className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${notice.tone === "error" ? "bg-signal" : "bg-lamp"} animate-breathe`}
-              aria-hidden
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-paper">
-                {notice.headlineKey ? tm({ key: notice.headlineKey }) : notice.headline}
-              </p>
-              {(notice.messages ? notice.messages.map(tm) : notice.lines).map((l, i) => (
-                <p key={i} className="mt-1 text-sm leading-relaxed text-mist">
-                  {l}
-                </p>
-              ))}
-            </div>
-            <button type="button" onClick={dismiss} className="-m-3 flex h-10 w-10 shrink-0 items-center justify-center text-mist hover:text-paper" aria-label={t("shell.dismiss")}>
-              <Icon name="close" size={16} />
+          <button type="button" onClick={undo ? clearUndo : dismiss} aria-label={t("shell.dismiss")} className={`min-w-0 flex-1 px-4 py-3.5 text-left text-[0.9375rem] leading-snug ${notice?.tone === "error" && !undo ? "text-signal" : "text-paper"}`}>
+            {text}
+          </button>
+          {undo && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.play("flip", { volume: 0.6 });
+                undoLast();
+              }}
+              className="shrink-0 border-l border-rule-soft px-4 text-[0.9375rem] text-lamp hover:text-paper"
+            >
+              {t("rail.undo")}
             </button>
-          </div>
+          )}
         </div>
       )}
     </div>

@@ -3,7 +3,7 @@ import type source from "../en/quickadd";
 const quickadd: Partial<Record<keyof typeof source, string>> = {
   "quickadd.title": "新任务",
   "quickadd.placeholder": "要做什么？",
-  "quickadd.example": "例如：周五前完成物理练习册，2小时左右",
+  "quickadd.example": "周五前做完物理习题册，两小时",
   "quickadd.task": "任务",
   "quickadd.deadline": "截止日期",
   "quickadd.estimate": "时间",
@@ -17,7 +17,6 @@ const quickadd: Partial<Record<keyof typeof source, string>> = {
   "quickadd.fullForm": "逐项填写",
   "quickadd.confirm": "添加",
   "quickadd.confirmInbox": "不设时间，直接添加",
-  "quickadd.inboxHint": "不写所需时间，就不会排进计划。",
   "quickadd.added": "已添加",
   "quickadd.addedInbox": "设定时间后就会排进计划",
   "quickadd.daily": "每天",
@@ -34,10 +33,6 @@ const quickadd: Partial<Record<keyof typeof source, string>> = {
   "quickadd.keep": "保持{min}",
   "quickadd.inUse": "现在",
   "quickadd.revert": "改回{min}",
-  "quickadd.feelTitle": "这是什么样的任务？",
-  "quickadd.feelFromSimilar": "已参考类似任务（{task}）填好，不对的地方可以修改。",
-  "quickadd.feelFromText": "根据你写的内容识别。",
-  "quickadd.feelWhy": "用来决定今晚的顺序。状态昏沉时，先做简单、想做的；状态清醒时，先做难的、重要的。",
   "quickadd.save": "保存",
   "quickadd.skip": "跳过",
 };

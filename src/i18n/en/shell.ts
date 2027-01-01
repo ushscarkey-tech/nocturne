@@ -3,7 +3,6 @@ const shell = {
   "shell.tasks": "Tasks",
   "shell.lines": "Goals",
   "shell.archive": "Archive",
-  "shell.settings": "Settings",
   "shell.signalLost": "Couldn't load",
   "shell.preparingRoute": "Loading tonight's plan",
   "shell.notSaved": "Not saved: {error}.",

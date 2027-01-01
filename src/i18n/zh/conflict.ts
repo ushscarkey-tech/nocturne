@@ -1,12 +1,10 @@
 import type source from "../en/conflict";
 
 const conflict: Partial<Record<keyof typeof source, string>> = {
-  "conflict.routeConflict": "时间不够",
   "conflict.notEnoughTime": "{date}之前的学习时间不够。",
   "conflict.addStudyTime": "增加学习时间",
   "conflict.resolveTitle": "补上不够的时间",
   "conflict.clearTitle": "都安排得下",
-  "conflict.eyebrow": "学习时间与截止日期",
   "conflict.required": "需要",
   "conflict.available": "可用",
   "conflict.shortfall": "还差",
@@ -15,7 +13,6 @@ const conflict: Partial<Record<keyof typeof source, string>> = {
   "conflict.delayToSomeday": "取消截止日期",
   "conflict.done": "完成",
   "conflict.everythingFits": "现在所有任务都能在截止前完成。",
-  "conflict.resolutionNote": "先列出不太重要的任务。可以增加时间、减少内容，或推迟截止日期。",
   "conflict.rescueLead": "到{date}还差{min}。这样做就能全部完成。",
   "conflict.rescueLeadPartial": "到{date}还差{min}。已经尽量补上了。",
   "conflict.rescueReplan": "重新安排今晚的路线，就都放得下。",

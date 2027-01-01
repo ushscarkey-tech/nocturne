@@ -1,20 +1,25 @@
 "use client";
 
-import { feelPreset, useFeelStep } from "@/components/quickadd/FeelSheet";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, type FormEvent } from "react";
-import { recursOn } from "@/core/allocate";
-import { routeOf } from "@/core/sessions";
-import { serviceDate } from "@/core/time";
-import type { Task } from "@/core/types";
+import { Suspense, useMemo, useState } from "react";
+import { scheduleFor } from "@/core/allocate";
+import { groupTasks } from "@/core/lists";
+import { addDays, serviceDate } from "@/core/time";
+import type { DateKey, Task } from "@/core/types";
+import { feelPreset, useFeelStep } from "@/components/quickadd/FeelSheet";
+import { useQuickAdd } from "@/components/quickadd/QuickAdd";
+import { Plate } from "@/components/rail/Plate";
+import { StationHeader } from "@/components/rail/StationHeader";
+import { draftFrom, TaskForm } from "@/components/tasks/TaskForm";
+import { TaskRow } from "@/components/tasks/TaskRow";
+import { Button, pressFeel } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
-import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
-import { TaskRow } from "@/components/tasks/TaskRow";
+import { useI18n } from "@/i18n";
+import { useNow } from "@/lib/hooks";
+import { useForecast } from "@/lib/use-planner";
 import { createTask } from "@/state/actions";
 import { useData } from "@/state/store";
-import { useQuickAdd } from "@/components/quickadd/QuickAdd";
-import { useI18n } from "@/i18n";
 
 export default function TasksPage() {
   return (
@@ -24,169 +29,127 @@ export default function TasksPage() {
   );
 }
 
+/** The departure board: everything there is to do, in the order it leaves. */
 function TasksView() {
   const data = useData();
   const router = useRouter();
   const params = useSearchParams();
+  const { t, fmt } = useI18n();
+  const now = useNow(60_000);
+  const today = serviceDate(now);
+  const forecast = useForecast(data, now);
   const [formOpen, setFormOpen] = useState(params.get("new") === "1");
-  const [capture, setCapture] = useState("");
-  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const [day, setDay] = useState<DateKey | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const today = serviceDate(new Date());
 
-  const tonight = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const s of routeOf(data.sessions, today)) {
-      if (s.status === "planned" || s.status === "active")
-        m.set(s.taskId, (m.get(s.taskId) ?? 0) + s.plannedMinutes);
+  const groups = useMemo(() => groupTasks(data.tasks, data.sessions, today), [data.tasks, data.sessions, today]);
+  const week = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(today, i);
+        const plan = forecast.days.find((d) => d.date === date);
+        const minutes = plan ? [...Object.values(plan.allocations), ...Object.values(plan.committed)].reduce((a, m) => a + m, 0) : 0;
+        return { date, minutes: Math.round(minutes), due: data.tasks.some((x) => x.status === "active" && !x.recurrence && x.deadline === date) };
+      }),
+    [forecast, today, data.tasks],
+  );
+
+  const q = query.trim().toLowerCase();
+  const pass = (x: Task) => {
+    if (q) {
+      const goal = data.lines.find((l) => l.id === x.lineId)?.title ?? "";
+      if (!`${x.title} ${x.description} ${goal} ${(x.steps ?? []).map((s) => s.title).join(" ")}`.toLowerCase().includes(q)) return false;
     }
-    return m;
-  }, [data.sessions, today]);
-
-  const sections = useMemo(() => {
-    const byDeadline = (a: Task, b: Task) =>
-      (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999") ||
-      b.importance - a.importance;
-    const inbox: Task[] = [];
-    const todayList: Task[] = [];
-    const upcoming: Task[] = [];
-    const someday: Task[] = [];
-    const done: Task[] = [];
-    for (const t of data.tasks) {
-      if (t.status === "archived") continue;
-      if (t.status === "done") done.push(t);
-      else if (t.status === "inbox") inbox.push(t);
-      else if (
-        tonight.has(t.id) ||
-        (t.deadline && t.deadline <= today && !t.recurrence) ||
-        (t.recurrence && recursOn(t, today))
-      )
-        todayList.push(t);
-      else if (t.deadline || t.recurrence) upcoming.push(t);
-      else someday.push(t);
-    }
-    return {
-      inbox: inbox.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      today: todayList.sort(byDeadline),
-      upcoming: upcoming.sort(byDeadline),
-      someday: someday.sort((a, b) => b.importance - a.importance),
-      done: done.sort((a, b) =>
-        (b.completedAt ?? "").localeCompare(a.completedAt ?? ""),
-      ),
-    };
-  }, [data.tasks, tonight, today]);
-
-  // Typing here hands the sentence to Quick Add, which reads it and shows a preview.
-  function quickCapture(e: FormEvent) {
-    e.preventDefault();
-    const text = capture.trim();
-    if (!text) return;
-    setCapture("");
-    useQuickAdd.getState().show(text);
-  }
+    return !day || x.deadline === day || scheduleFor(forecast, x.id).some((s) => s.date === day);
+  };
+  const filtering = !!q || !!day;
+  const sections = (
+    [
+      ["inbox", t("tasksPage.inbox"), groups.inbox],
+      ["today", t("tasksPage.today"), groups.today],
+      ["upcoming", t("tasksPage.upcoming"), groups.upcoming],
+      ["someday", t("tasksPage.someday"), groups.someday],
+    ] as const
+  )
+    .map(([id, title, list]) => ({ id, title, list: list.filter(pass) }))
+    .filter((s) => s.list.length > 0);
+  const done = groups.done.filter(pass);
+  const empty = !data.tasks.some((x) => x.status !== "archived");
 
   function closeForm() {
     setFormOpen(false);
     if (params.get("new")) router.replace("/tasks");
   }
 
-  const empty = !data.tasks.some((task) => task.status !== "archived");
-
   return (
     <div>
-      <header className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl">
-            {t("tasksPage.title")}
-          </h1>
-        </div>
-      </header>
+      <StationHeader at={1}>
+        {!empty && (
+          <label className="group flex h-11 min-w-0 flex-1 items-center justify-end gap-2 text-mist focus-within:text-paper sm:max-w-[18rem]">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("rail.search")}
+              aria-label={t("rail.search")}
+              enterKeyHint="search"
+              className="h-full w-full min-w-0 max-w-[9rem] border-b border-transparent bg-transparent text-right text-base font-light transition-[max-width,border-color] duration-500 placeholder:text-mist focus:max-w-full focus:border-rule focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            <Icon name="search" size={20} className="shrink-0" />
+          </label>
+        )}
+      </StationHeader>
 
-      <form onSubmit={quickCapture} className="mt-6">
-        <label className="sr-only" htmlFor="capture">
-          {t("quickadd.placeholder")}
-        </label>
-        <div className="flex items-center gap-3 rounded-lg bg-night-800 px-4 focus-within:outline-2 focus-within:outline-lamp">
-          <Icon name="plus" size={16} className="text-mist" />
-          <input
-            id="capture"
-            value={capture}
-            onChange={(e) => setCapture(e.target.value)}
-            placeholder={t("quickadd.placeholder")}
-            enterKeyHint="done"
-            autoComplete="off"
-            className="h-13 w-full bg-transparent text-base text-paper placeholder:text-haze focus:outline-none"
-          />
-        </div>
-      </form>
+      {!empty && <Week days={week} selected={day} onSelect={(d) => setDay(d === day ? null : d)} />}
 
       {empty && (
-        <p className="mt-8 max-w-md text-[0.9375rem] leading-relaxed text-paper-dim">
-          {t("tasksPage.empty")}
-        </p>
+        <div className="grid justify-items-center pt-[22vh]">
+          <Button variant="primary" size="lg" onClick={() => useQuickAdd.getState().show()}>
+            {t("rail.addTask")}
+          </Button>
+        </div>
       )}
 
-      {/* Wide screens: what's on now at left, what's coming at right. */}
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
-        <div>
-          <TaskSection
-            id="inbox"
-            title={t("tasksPage.inbox")}
-            hint={t("tasksPage.inboxHint")}
-            tasks={sections.inbox}
-            today={today}
-            tonight={tonight}
-          />
-          <TaskSection
-            id="today"
-            title={t("tasksPage.today")}
-            tasks={sections.today}
-            today={today}
-            tonight={tonight}
-          />
-        </div>
-        <div>
-          <TaskSection
-            id="upcoming"
-            title={t("tasksPage.upcoming")}
-            tasks={sections.upcoming}
-            today={today}
-            tonight={tonight}
-          />
-          <TaskSection
-            id="someday"
-            title={t("tasksPage.someday")}
-            hint={t("tasksPage.somedayHint")}
-            tasks={sections.someday}
-            today={today}
-            tonight={tonight}
-          />
+      {/* Wide screens: trays side by side. */}
+      <div className="lg:columns-2 lg:gap-x-16">
+        {sections.map((s) => (
+          <section key={s.id} className="mb-10 lg:break-inside-avoid" aria-labelledby={`tray-${s.id}`}>
+            <Plate id={`tray-${s.id}`} count={s.list.length}>
+              {s.title}
+            </Plate>
+            <ul>
+              {s.list.map((x, i) => (
+                <TaskRow key={x.id} task={x} today={today} index={i} />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {filtering && sections.length === 0 && done.length === 0 && <p className="py-10 text-center text-mist">{day ? `${fmt.shortDate(day)} · 0` : `“${query}” · 0`}</p>}
 
-          {sections.done.length > 0 && (
-            <section className="mt-9">
-              <button
-                type="button"
-                onClick={() => setShowDone((v) => !v)}
-                aria-expanded={showDone}
-                className="eyebrow flex items-center gap-2 hover:text-paper"
-              >
-                {t("tasksPage.completed")} · {sections.done.length}
-                <Icon
-                  name="chevron"
-                  size={12}
-                  className={`transition-transform duration-150 ${showDone ? "rotate-90" : ""}`}
-                />
-              </button>
-              {showDone && (
-                <ul className="mt-2 animate-rise divide-y divide-rule-soft">
-                  {sections.done.map((t) => (
-                    <TaskRow key={t.id} task={t} today={today} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-        </div>
+        {done.length > 0 && (
+          <section className="mb-10 lg:break-inside-avoid">
+            <button
+              type="button"
+              onClick={() => {
+                pressFeel("quiet");
+                setShowDone((v) => !v);
+              }}
+              aria-expanded={showDone || filtering}
+              className="flex min-h-11 w-full items-baseline justify-between border-b border-rule-soft pb-2.5 text-mist transition-colors hover:text-paper"
+            >
+              <span>{t("tasksPage.completed")}</span>
+              <span className="figure text-lg">{done.length}</span>
+            </button>
+            {(showDone || filtering) && (
+              <ul>
+                {done.map((x, i) => (
+                  <TaskRow key={x.id} task={x} today={today} index={i} />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
 
       <Sheet open={formOpen} onClose={closeForm} title={t("tasksPage.newTask")}>
@@ -207,41 +170,40 @@ function TasksView() {
   );
 }
 
-function TaskSection({
-  id,
-  title,
-  hint,
-  tasks,
-  today,
-  tonight,
-}: {
-  id: string;
-  title: string;
-  hint?: string;
-  tasks: Task[];
-  today: string;
-  tonight: Map<string, number>;
-}) {
-  if (tasks.length === 0) return null;
+/** The week as a train going by at night: seven windows, each lit by how much is in it. */
+function Week({ days, selected, onSelect }: { days: { date: DateKey; minutes: number; due: boolean }[]; selected: DateKey | null; onSelect: (d: DateKey) => void }) {
+  const { t, fmt } = useI18n();
+  const most = Math.max(90, ...days.map((d) => d.minutes));
   return (
-    <section className="mt-9" aria-labelledby={`section-${id}`}>
-      <div className="flex items-baseline justify-between">
-        <h2 id={`section-${id}`} className="text-lg font-bold">
-          {title}
-        </h2>
-        <span className="tabular text-[0.9375rem] text-mist">{tasks.length}</span>
-      </div>
-      {hint && <p className="mt-1 text-sm text-mist">{hint}</p>}
-      <ul className="mt-2 divide-y divide-rule-soft">
-        {tasks.map((t) => (
-          <TaskRow
-            key={t.id}
-            task={t}
-            today={today}
-            tonightMinutes={tonight.get(t.id)}
-          />
-        ))}
-      </ul>
-    </section>
+    <div role="group" aria-label={t("rail.week")} className="mb-10 grid grid-cols-7 gap-2 sm:gap-3">
+      {days.map((d, i) => {
+        const on = selected === d.date;
+        const load = d.minutes / most;
+        return (
+          <button
+            key={d.date}
+            type="button"
+            aria-pressed={on}
+            aria-label={`${fmt.longDate(d.date)}, ${fmt.duration(d.minutes)}`}
+            onClick={() => {
+              pressFeel("quiet");
+              onSelect(d.date);
+            }}
+            className={`group flex min-w-0 flex-col items-center gap-2 transition-opacity duration-300 ${selected && !on ? "opacity-45" : ""}`}
+          >
+            <span className="relative block h-16 w-full overflow-hidden rounded-[9px] bg-[#0a0b0c] shadow-[inset_0_0_0_1px_rgb(226_214_190/0.16)] lg:h-20">
+              <span
+                className="absolute inset-0 animate-[fade_1200ms_ease-out_both] bg-[radial-gradient(90%_75%_at_50%_100%,#ffdf9f,#d99a4e_46%,rgb(120_70_30/0.5)_78%,transparent)]"
+                style={{ opacity: d.minutes ? 0.16 + load * 0.84 : 0, animationDelay: `${150 + i * 90}ms` }}
+              />
+              <span className={`absolute inset-0 rounded-[9px] transition-shadow ${on ? "shadow-[inset_0_0_0_1px_#ffe2b0]" : ""}`} />
+            </span>
+            <span className={`text-[0.875rem] leading-none ${i === 0 || on ? "text-paper" : "text-mist"}`}>{i === 0 ? t("common.today") : fmt.weekday(d.date).slice(0, 3)}</span>
+            <span className="figure text-[0.9375rem] leading-none text-mist">{d.minutes ? `${Math.floor(d.minutes / 60)}:${String(d.minutes % 60).padStart(2, "0")}` : "–"}</span>
+            <span className={`size-1 rounded-full ${d.due ? "bg-signal" : ""}`} />
+          </button>
+        );
+      })}
+    </div>
   );
 }

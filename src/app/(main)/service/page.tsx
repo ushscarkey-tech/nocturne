@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import {
   availabilityForDate,
@@ -11,6 +10,9 @@ import {
 } from "@/core/availability";
 import { addDays, serviceDate } from "@/core/time";
 import type { StudyWindow, WindowKind } from "@/core/types";
+import { Back } from "@/components/rail/Back";
+import { Plate } from "@/components/rail/Plate";
+import { PassingLine } from "@/components/rail/StationHeader";
 import { Button } from "@/components/ui/Button";
 import { Field, Toggle } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/Icon";
@@ -24,6 +26,17 @@ const WEEK = [1, 2, 3, 4, 5, 6, 0];
 type Editor =
   | { mode: "weekly"; window?: StudyWindow; days: number[] }
   | { mode: "exception"; window?: StudyWindow; kind: WindowKind };
+
+/** A window in minutes from its day's midnight; past-midnight hours run on. */
+function span(w: StudyWindow): { start: number; end: number } {
+  const min = (hm: string) => {
+    const [h, m] = hm.split(":").map(Number);
+    return h * 60 + m + (h < 4 ? 1440 : 0);
+  };
+  const start = min(w.startTime);
+  const end = min(w.endTime);
+  return { start, end: end > start ? end : end + 1440 };
+}
 
 export default function ServicePage() {
   const data = useData();
@@ -42,146 +55,99 @@ export default function ServicePage() {
     totalMinutes(availabilityForDate(data.windows, addDays(today, i))),
   ).reduce((a, b) => a + b, 0);
 
+  // The chart runs from the earliest start to the latest end, in whole hours.
+  const spans = weekly.map(span);
+  const from = Math.min(16 * 60, ...spans.map((s) => Math.floor(s.start / 60) * 60));
+  const to = Math.max(24 * 60, ...spans.map((s) => Math.ceil(s.end / 60) * 60));
+  const every = to - from > 12 * 60 ? 180 : 120;
+  const ticks = Array.from({ length: Math.floor((to - from) / every) + 1 }, (_, i) => from + i * every);
+  const x = (m: number) => `${((m - from) / (to - from)) * 100}%`;
+
   return (
     <div>
-      <Link
-        href="/tonight"
-        className="inline-flex items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
-      >
-        <Icon name="back" size={16} /> {t("shell.tonight")}
-      </Link>
-      <header className="mt-8">
-        <h1 className="font-display text-3xl leading-tight">
-          {t("service.title")}
-        </h1>
-        <p className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-mist">
-          {t("service.weekSummary")}{" "}
-          {t("service.nextSevenDays", { min: fmt.duration(weekMinutes) })}
-        </p>
+      <Back href="/settings">{t("shell.account")}</Back>
+      <header className="mb-10">
+        <div className="flex items-end justify-between gap-5">
+          <h1 className="font-display text-[2rem] leading-none lg:text-[2.5rem]">{t("service.title")}</h1>
+          <Button variant="secondary" size="sm" onClick={() => setEditor({ mode: "weekly", days: [1, 2, 3, 4, 5] })}>
+            {t("service.addWindow")}
+          </Button>
+        </div>
+        <PassingLine className="mt-5" />
       </header>
 
-      {/* Wide screens: the week at left, one-off changes at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-12">
-        <section className="mt-12" aria-labelledby="weekly-title">
-          <div className="flex items-baseline justify-between">
-            <h2 id="weekly-title" className="eyebrow">
-              {t("service.everyWeek")}
-            </h2>
-            <button
-              type="button"
-              onClick={() =>
-                setEditor({ mode: "weekly", days: [1, 2, 3, 4, 5] })
-              }
-              className="inline-flex min-h-11 items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
-            >
-              <Icon name="plus" size={14} /> {t("service.addWindow")}
-            </button>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-x-20">
+        {/* The week as a working timetable: days down, hours across. */}
+        <section aria-label={t("service.everyWeek")}>
+          <div className="relative ml-9 mr-12 h-7" aria-hidden>
+            {ticks.map((m) => (
+              <span key={m} className="figure absolute -translate-x-1/2 text-[0.9375rem] text-mist" style={{ left: x(m) }}>
+                {(m / 60) % 24}
+              </span>
+            ))}
           </div>
-          <ul className="mt-3 divide-y divide-rule-soft">
-            {WEEK.map((day) => {
-              const list = weekly
-                .filter((w) => w.dayOfWeek === day)
-                .sort((a, b) => a.startTime.localeCompare(b.startTime));
-              return (
-                <li key={day} className="flex items-center gap-4 py-3.5">
-                  <span className="w-7 shrink-0 text-mist">
-                    {fmt.weekdayOf(day)}
-                  </span>
-                  <div className="flex flex-1 flex-wrap gap-1.5">
-                    {list.length === 0 && (
-                      <span className="text-[0.9375rem] text-mist">
-                        {t("service.noService")}
-                      </span>
-                    )}
-                    {list.map((w) => (
-                      <button
-                        key={w.id}
-                        type="button"
-                        onClick={() =>
-                          setEditor({ mode: "weekly", window: w, days: [day] })
-                        }
-                        className={`min-h-10 rounded-lg px-2.5 tabular text-[0.9375rem] transition-colors ${
-                          w.enabled
-                            ? "bg-night-700 text-paper hover:bg-rule"
-                            : "bg-night-800 text-mist line-through"
-                        }`}
-                        aria-label={t("service.windowLabel", {
-                          day: fmt.weekdayOf(day),
-                          start: w.startTime,
-                          end: w.endTime,
-                          paused: w.enabled ? "" : t("service.paused"),
-                        })}
-                      >
-                        {w.startTime}–{w.endTime}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditor({ mode: "weekly", days: [day] })}
-                    className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-mist hover:text-paper"
-                    aria-label={t("service.addWindowOnDay", {
-                      day: fmt.weekdayOf(day),
+          <ul>
+            {WEEK.map((day, i) => (
+              <li key={day} className="flex h-14 items-center border-b border-rule-soft">
+                <span className="w-9 shrink-0 text-paper-dim">{fmt.weekdayOf(day).slice(0, 3)}</span>
+                <div className="relative h-full min-w-0 flex-1">
+                  {ticks.map((m) => (
+                    <span key={m} className="absolute inset-y-0 w-px bg-rule-soft/60" style={{ left: x(m) }} aria-hidden />
+                  ))}
+                  {weekly
+                    .filter((w) => w.dayOfWeek === day)
+                    .map((w) => {
+                      const s = span(w);
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setEditor({ mode: "weekly", window: w, days: [day] })}
+                          className="group absolute inset-y-0 flex items-center"
+                          style={{ left: x(s.start), width: `${((s.end - s.start) / (to - from)) * 100}%` }}
+                          aria-label={t("service.windowLabel", { day: fmt.weekdayOf(day), start: w.startTime, end: w.endTime, paused: w.enabled ? "" : t("service.paused") })}
+                        >
+                          <span
+                            className={`h-7 w-full origin-left animate-[rule-in_800ms_var(--ease-glide)_both] rounded-[5px] transition-shadow group-hover:shadow-[inset_0_0_0_1px_#ffe2b0] ${w.enabled ? "bg-[radial-gradient(70%_120%_at_50%_110%,#ffdf9f,#d99a4e_52%,#8a5a30)] shadow-[0_0_18px_-4px_rgb(255_200_120/0.5)]" : "border border-dashed border-haze"}`}
+                            style={{ animationDelay: `${i * 60}ms` }}
+                          />
+                        </button>
+                      );
                     })}
-                  >
-                    <Icon name="plus" size={14} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section
-          className="mt-12 lg:rounded-xl lg:bg-night-850 lg:p-6"
-          aria-labelledby="exceptions-title"
-        >
-          <h2 id="exceptions-title" className="eyebrow">
-            {t("service.oneOffChanges")}
-          </h2>
-          <p className="mt-1 text-sm text-mist">
-            {t("service.oneOffDescription")}
-          </p>
-          <ul className="mt-3 divide-y divide-rule-soft">
-            {exceptions.map((w) => (
-              <li key={w.id}>
+                </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setEditor({ mode: "exception", window: w, kind: w.kind })
-                  }
-                  className="flex w-full items-center justify-between gap-4 py-3.5 text-left"
+                  onClick={() => setEditor({ mode: "weekly", days: [day] })}
+                  className="ml-1 grid size-11 shrink-0 place-items-center text-mist hover:text-paper"
+                  aria-label={t("service.addWindowOnDay", { day: fmt.weekdayOf(day) })}
                 >
-                  <span className="text-[0.9375rem] text-paper-dim">
-                    {fmt.longDate(w.specificDate!)}
-                  </span>
-                  <span
-                    className={`tabular text-sm ${w.kind === "blocked" ? "text-signal" : "text-paper"}`}
-                  >
-                    {w.kind === "blocked"
-                      ? t("service.noService")
-                      : t("service.extra")}{" "}
-                    · {w.startTime}–{w.endTime}
+                  <Icon name="plus" size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-right text-mist">{t("service.nextSevenDays", { min: fmt.duration(weekMinutes) })}</p>
+        </section>
+
+        <section className="mt-12 lg:mt-7">
+          <Plate>{t("service.oneOffChanges")}</Plate>
+          <ul>
+            {exceptions.map((w) => (
+              <li key={w.id}>
+                <button type="button" onClick={() => setEditor({ mode: "exception", window: w, kind: w.kind })} className="flex min-h-14 w-full items-center justify-between gap-4 border-b border-rule-soft text-left hover:text-lamp">
+                  <span>{fmt.longDate(w.specificDate!)}</span>
+                  <span className={w.kind === "blocked" ? "text-signal" : "text-lamp"}>
+                    {t(w.kind === "blocked" ? "service.noService" : "service.extra")} {w.startTime}–{w.endTime}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                setEditor({ mode: "exception", kind: "available" })
-              }
-            >
+            <Button variant="secondary" size="sm" onClick={() => setEditor({ mode: "exception", kind: "available" })}>
               {t("service.extraTime")}
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setEditor({ mode: "exception", kind: "blocked" })}
-            >
+            <Button variant="secondary" size="sm" onClick={() => setEditor({ mode: "exception", kind: "blocked" })}>
               {t("service.blockTime")}
             </Button>
           </div>
@@ -288,7 +254,7 @@ function WindowEditor({
       <div className="space-y-7">
         {isWeekly ? (
           <div>
-            <p className="eyebrow">
+            <p className="text-[0.9375rem] text-mist">
               {w ? t("service.day") : t("service.days")}
             </p>
             <div
@@ -312,7 +278,7 @@ function WindowEditor({
                             : [...days, d],
                       )
                     }
-                    className={`h-10 flex-1 rounded-lg tabular text-sm transition-colors ${on ? "bg-paper font-semibold text-night-950" : "bg-night-700 text-paper-dim hover:text-paper"}`}
+                    className={`h-11 min-w-0 flex-1 rounded-[3px] border text-[0.9375rem] transition-colors ${on ? "border-lamp text-paper" : "border-rule-soft text-mist hover:text-paper"}`}
                   >
                     {fmt.weekdayOf(d).slice(0, 2)}
                   </button>
@@ -335,7 +301,7 @@ function WindowEditor({
           <Field label={t("service.from")}>
             <input
               type="time"
-              className="field tabular text-lg"
+              className="field figure text-[1.375rem]"
               value={start}
               onChange={(e) => {
                 setStart(e.target.value);
@@ -347,7 +313,7 @@ function WindowEditor({
           <Field label={t("service.until")}>
             <input
               type="time"
-              className="field tabular text-lg"
+              className="field figure text-[1.375rem]"
               value={end}
               onChange={(e) => {
                 setEnd(e.target.value);
@@ -357,15 +323,11 @@ function WindowEditor({
             />
           </Field>
         </div>
-        <p className="-mt-3 text-sm leading-relaxed text-mist">
-          {t("service.lateNightsNote")}
-        </p>
         {w && isWeekly && (
           <Toggle
             checked={enabled}
             onChange={setEnabled}
             label={t("service.running")}
-            description={t("service.pauseDescription")}
           />
         )}
         {error && (

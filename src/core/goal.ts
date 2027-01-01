@@ -6,8 +6,9 @@
  * so the allocator plans them like any other work.
  */
 import { newId } from "./ids";
-import { replan, type OpResult, type TaskDraft } from "./ops";
+import { lastDayBefore, replan, type OpResult, type TaskDraft } from "./ops";
 import type { ArrivalSummary } from "./arrival";
+import { awaitingConfirmation } from "./journey";
 import { addDays, diffDays } from "./time";
 import type { DateKey, Line, NocturneData, Task } from "./types";
 
@@ -158,7 +159,7 @@ export function moveGoalDate(data: NocturneData, lineId: string, to: DateKey | n
   const line = data.lines.find((l) => l.id === lineId);
   if (!line || line.targetDate === to) return { data, change: null };
   const from = line.targetDate;
-  const last = to ? (addDays(to, -1) < today ? today : addDays(to, -1)) : null;
+  const last = to ? lastDayBefore(to, today) : null;
   const shifted = (deadline: DateKey | null): DateKey | null => {
     if (!to || !last) return deadline === null || from === null || deadline > from ? deadline : null;
     const moved = deadline && from ? addDays(deadline, diffDays(from, to)) : last;
@@ -198,10 +199,14 @@ export interface GoalStatus {
   tasksTotal: number;
   /** Days until the goal (0 = today); null without a date. */
   daysLeft: number | null;
-  /** The day the plan finishes the last of it; null if nothing is planned. */
+  /** The day the plan finishes the last of it; null while part of it has no day yet. */
   finishes: DateKey | null;
   /** Minutes that do not fit before the day. */
   short: number;
+  /** Tasks whose planned time is used up, waiting to be confirmed as finished. */
+  waiting: number;
+  /** Tasks without an estimate, which the plan knows nothing about. */
+  unestimated: number;
   /** Average minutes on the days the plan works on it. */
   perDay: number;
 }
@@ -215,13 +220,18 @@ export function goalStatus(line: Line, tasks: Task[], arrivals: ArrivalSummary, 
   const daysLeft = line.targetDate ? diffDays(today, line.targetDate) : null;
 
   const plans = arrivals.arrivals.filter((a) => a.task.lineId === line.id);
-  const finishes = plans.reduce<DateKey | null>((m, a) => (a.arrives && (!m || a.arrives > m) ? a.arrives : m), null);
+  const unplanned = plans.some((a) => a.unplanned > 0);
+  const finishes = unplanned ? null : plans.reduce<DateKey | null>((m, a) => (a.arrives && (!m || a.arrives > m) ? a.arrives : m), null);
   const days = new Map<DateKey, number>();
   for (const a of plans) for (const d of a.plan) days.set(d.date, (days.get(d.date) ?? 0) + d.minutes);
   const perDay = days.size ? Math.round([...days.values()].reduce((a, b) => a + b, 0) / days.size) : 0;
-  const short = plans.reduce((a, p) => a + p.short, 0);
+  // What no day up to the goal holds, whether it has no day at all or a later one.
+  const target = line.targetDate;
+  const tooLate = (p: (typeof plans)[number]) => p.plan.reduce((a, d) => a + (d.date > target! ? d.minutes : 0), 0);
+  const short = target && target >= today ? plans.reduce((a, p) => a + p.unplanned + tooLate(p), 0) : plans.reduce((a, p) => a + p.short, 0);
 
-  const allDone = work.length > 0 && tasksDone === work.length;
+  // Only repeating tasks: there is nothing to finish, so the day passing ends the goal.
+  const allDone = work.length > 0 ? tasksDone === work.length : mine.length > 0 && daysLeft !== null && daysLeft < 0;
   const state: GoalState =
     mine.length === 0
       ? "empty"
@@ -231,19 +241,22 @@ export function goalStatus(line: Line, tasks: Task[], arrivals: ArrivalSummary, 
           ? "past"
           : daysLeft === null
             ? "open"
-            : short > 0 || plans.some((p) => p.slackDays !== null && p.slackDays < 0)
+            : short > 0
               ? "short"
               : "on-track";
   return {
     state,
     total,
     left,
-    fraction: allDone ? 1 : total > 0 ? Math.min(1, Math.max(0, (total - left) / total)) : 0,
+    // The last percent is the traveller's to give: time used up is not yet "finished".
+    fraction: allDone ? 1 : total > 0 ? Math.min(0.99, Math.max(0, (total - left) / total)) : 0,
     tasksDone,
     tasksTotal: work.length,
     daysLeft,
     finishes,
     short,
+    waiting: work.filter(awaitingConfirmation).length,
+    unestimated: work.filter((t) => t.status === "inbox").length,
     perDay,
   };
 }

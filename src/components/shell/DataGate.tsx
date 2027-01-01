@@ -57,7 +57,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
   if (status === "error") {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-8 text-center">
-        <h1 className="font-display text-2xl">{t("shell.signalLost")}</h1>
+        <h1 className="font-display text-[1.75rem]">{t("shell.signalLost")}</h1>
         <p className="max-w-sm text-mist">{error}</p>
         <Button variant="secondary" onClick={() => useStore.getState().reset()}>
           {t("shell.retry")}
@@ -71,7 +71,10 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
   if (status !== "ready" || needsWelcome) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-5" role="status" aria-live="polite">
-        <p className="animate-fade text-paper-dim" style={{ animationDelay: "600ms" }}>{t("shell.preparingRoute")}</p>
+        <span className="sr-only">{t("shell.preparingRoute")}</span>
+        <span className="relative block h-px w-40 animate-[fade_600ms_ease-out_400ms_both] overflow-hidden bg-rule-soft" aria-hidden>
+          <span className="absolute inset-y-0 w-1/3 animate-[pass-by_1500ms_cubic-bezier(.5,0,.3,1)_infinite] bg-[linear-gradient(90deg,transparent,#fff0d2)]" />
+        </span>
       </div>
     );
   }
@@ -82,7 +85,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
       {repo?.kind === "memory" && (
         <p
           role="status"
-          className="fixed inset-x-0 top-0 z-50 border-b border-signal/40 bg-night-850/95 px-4 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-[0.8125rem] text-signal"
+          className="fixed inset-x-0 top-0 z-50 border-b border-signal/40 bg-night-850/95 px-4 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-[0.9375rem] text-signal"
         >
           {t("shell.memoryOnly")}
         </p>
@@ -115,8 +118,8 @@ function Recovery() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-8 py-12 text-center">
-      <h1 className="max-w-md font-display text-3xl leading-tight">{t("shell.recover.title")}</h1>
-      <p className="max-w-sm text-sm leading-relaxed text-mist">
+      <h1 className="max-w-md font-display text-[1.875rem] leading-tight">{t("shell.recover.title")}</h1>
+      <p className="max-w-sm text-[0.9375rem] leading-relaxed text-mist">
         {recovery.backupKey ? t("shell.recover.body") : t("shell.recover.bodyNoCopy")}
       </p>
       <div className="flex w-full max-w-xs flex-col gap-3">
@@ -125,7 +128,7 @@ function Recovery() {
             <Button variant="primary" disabled={busy} onClick={() => run(() => recoverLocal("salvaged"))}>
               {t("shell.recover.salvage")}
             </Button>
-            <p className="-mt-1 text-[0.8125rem] text-mist">
+            <p className="-mt-1 text-[0.9375rem] text-mist">
               {t("shell.recover.salvageNote", {
                 tasks: salvaged.tasks.length,
                 journeys: salvaged.journeys.length,
@@ -153,13 +156,13 @@ function Recovery() {
           {t("shell.recover.restore")}
         </Button>
         {notBackup && (
-          <p role="alert" className="text-sm text-signal">
+          <p role="alert" className="text-[0.9375rem] text-signal">
             {t("shell.recover.notBackup")}
           </p>
         )}
         {confirmFresh ? (
-          <div className="mt-2 rounded-lg border border-rule-soft p-4">
-            <p className="text-sm leading-relaxed text-mist">{t("shell.recover.freshConfirm")}</p>
+          <div className="mt-2 border-y border-rule-soft py-4">
+            <p className="text-[0.9375rem] leading-relaxed text-mist">{t("shell.recover.freshConfirm")}</p>
             <div className="mt-3 flex justify-center gap-3">
               <Button variant="ghost" size="sm" onClick={() => setConfirmFresh(false)}>
                 {t("common.cancel")}
@@ -282,6 +285,8 @@ function JourneyDaemon() {
       const minute = Math.floor(now.getTime() / 60_000);
       if (minute !== lastMinute.current) {
         lastMinute.current = minute;
+        // Stations whose time has passed are re-timed; nothing changes when none has.
+        ensureToday();
         checkNotifications(data, now);
       }
     };

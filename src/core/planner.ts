@@ -4,14 +4,15 @@
  * Invariants (the heart of "a planner that doesn't break"):
  * - completed, partial and skipped stations are never touched;
  * - the active station keeps its place and remaining time;
- * - locked stations never move;
+ * - locked stations never move, as long as the place they are pinned to is
+ *   still there (inside Service Time, not gone by, not under a running station);
  * - only future, unlocked stations are rebuilt or retimed.
  */
-import { allocate, isRecurring, type Forecast } from "./allocate";
+import { allocate, isRecurring, isSchedulable, type Forecast } from "./allocate";
 import { availabilityForDate, breakAfter, clipIntervals, subtractIntervals, type Interval, type Stops } from "./availability";
 import { newId } from "./ids";
 import { chunksFor, packInOrder, packOptimized, type Chunk, type Slot } from "./route";
-import { isClosed, remainingSeconds, sessionsOn, spanOf } from "./sessions";
+import { creditedOn, isClosed, remainingSeconds, sessionsOn, spanOf } from "./sessions";
 import { stationName } from "./stations";
 import { atMinutes, clock, formatHM, roundUp, serviceDate, serviceMinutes } from "./time";
 import { historyNudge, type FocusProfile } from "./learning";
@@ -90,6 +91,50 @@ export function freeTimeToday(
   return subtractIntervals(clipIntervals(availabilityForDate(windows, today), roundUp(from, 5)), blocks);
 }
 
+/** A pinned station this long past its time has missed it. */
+const MISSED_MINUTES = 10;
+
+/**
+ * Tonight's pinned stations, checked against what changed since: one whose
+ * time is gone loses its pin and is planned like the rest, one whose task
+ * needs less than it holds is shortened, and one whose task is over leaves.
+ */
+function settleLocked(input: PlanTodayInput, now: Date, today: DateKey): StudySession[] {
+  const locked = sessionsOn(input.sessions, today).filter((s) => s.status === "planned" && s.locked);
+  if (locked.length === 0) return input.sessions;
+  const windows = availabilityForDate(input.windows, today);
+  const nowMin = serviceMinutes(now, today);
+  const active = input.sessions.find((s) => s.status === "active" && s.date === today);
+  let busyUntil = active ? nowMin + remainingSeconds(active, now) / 60 : 0;
+  const left = new Map(input.tasks.map((t) => [t.id, isRecurring(t) ? Infinity : t.remainingMinutes]));
+  if (active) left.set(active.taskId, (left.get(active.taskId) ?? 0) - active.workMinutes);
+  const schedulable = new Set(input.tasks.filter(isSchedulable).map((t) => t.id));
+  const settled = new Map<string, StudySession | null>();
+  for (const s of locked) {
+    const room = left.get(s.taskId) ?? 0;
+    if (!schedulable.has(s.taskId) || room <= 0) {
+      settled.set(s.id, null);
+      continue;
+    }
+    let kept = s;
+    if (s.workMinutes > room) {
+      const minutes = Math.max(1, Math.round((s.plannedMinutes * room) / s.workMinutes));
+      kept = { ...s, workMinutes: room, plannedMinutes: minutes, plannedEnd: new Date(new Date(s.plannedStart).getTime() + minutes * 60_000).toISOString() };
+    }
+    left.set(s.taskId, room - kept.workMinutes);
+    const { start, end } = spanOf(kept);
+    const stands = start >= busyUntil && start >= nowMin - MISSED_MINUTES && windows.some((w) => w.start <= start && end <= w.end);
+    if (stands) busyUntil = end;
+    else kept = { ...kept, locked: false };
+    if (kept !== s) settled.set(s.id, kept);
+  }
+  if (settled.size === 0) return input.sessions;
+  return input.sessions.flatMap((s) => {
+    const to = settled.get(s.id);
+    return to === undefined ? [s] : to ? [to] : [];
+  });
+}
+
 function makeSession(base: Partial<StudySession> & Pick<StudySession, "taskId" | "userId" | "date">): StudySession {
   return {
     id: newId(),
@@ -133,10 +178,11 @@ export function planToday(input: PlanTodayInput, opts: PlanTodayOptions): PlanTo
   const tasksById = new Map(tasks.map((t) => [t.id, t]));
 
   // Stations whose task no longer exists or is finished simply leave the route.
-  const sessions = input.sessions.filter(
+  const settled = settleLocked(input, now, today);
+  const sessions = settled.filter(
     (s) => !isMovable(s, today) || (tasksById.get(s.taskId)?.status === "active"),
   );
-  const oldMovable = sessionsOn(input.sessions, today).filter((s) => isMovable(s, today));
+  const oldMovable = sessionsOn(settled, today).filter((s) => isMovable(s, today));
   const movable = sessionsOn(sessions, today).filter((s) => isMovable(s, today));
   const kept = sessions.filter((s) => !isMovable(s, today));
 
@@ -197,7 +243,7 @@ export function planToday(input: PlanTodayInput, opts: PlanTodayOptions): PlanTo
         const committed = kept
           .filter((s) => s.taskId === id && s.date === today && (s.status === "active" || (s.status === "planned" && s.locked)))
           .reduce((sum, s) => sum + s.workMinutes, 0);
-        const ceiling = t.recurrence ? t.estimatedMinutes : t.remainingMinutes;
+        const ceiling = t.recurrence ? t.estimatedMinutes - creditedOn(kept, id, today) : t.remainingMinutes;
         dayWork[id] = Math.max(0, Math.min(dayWork[id], Math.round(ceiling - committed)));
       }
     } else {
@@ -325,7 +371,11 @@ export function describeChange(
       else if (reordered) reasons.push(msg("change.rebalanced"));
       break;
     case "late-start":
-      if (next) reasons.push(msg("change.lateStart", { at: clock(next.plannedStart) }));
+      // The plan keeps to five-minute marks; the train that is boarded late leaves now.
+      if (next) {
+        const soon = new Date(next.plannedStart).getTime() - opts.now.getTime() < 6 * 60_000;
+        reasons.push(msg("change.lateStart", { at: clock(soon ? opts.now : next.plannedStart) }));
+      }
       break;
     case "finish-early":
       // Nothing left tonight to bring forward: say nothing about it.

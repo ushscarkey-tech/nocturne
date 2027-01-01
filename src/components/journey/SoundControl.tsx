@@ -8,11 +8,13 @@ import { useI18n, type MessageKey } from "@/i18n";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
+import { CarriagePicker } from "@/components/rail/CarriagePicker";
+import { setCarriage } from "@/state/actions";
 
 const CHANNELS = [
-  { key: "train", labelKey: "journey.trainAmbience", hintKey: "journey.trainAmbienceHint" },
-  { key: "environment", labelKey: "journey.environment", hintKey: "journey.environmentHint" },
-  { key: "focus", labelKey: "journey.focusNoise", hintKey: "journey.focusNoiseHint" },
+  { key: "train", labelKey: "journey.trainAmbience" },
+  { key: "environment", labelKey: "journey.environment" },
+  { key: "focus", labelKey: "journey.focusNoise" },
 ] as const;
 
 /** Sound on/off, the effects level and the three-channel ambient mixer. */
@@ -26,13 +28,20 @@ export function SoundControl({ carriage }: { carriage: CarriageId }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`grid size-11 place-items-center rounded-lg border border-[#3b3f3c] bg-[#0e1216]/90 transition-colors ${enabled ? "text-paper-dim hover:text-paper" : "text-mist hover:text-mist"}`}
+        className={`grid size-11 place-items-center rounded-full border border-rule bg-black/35 text-paper transition-colors hover:border-lamp ${enabled ? "" : "[&>svg]:opacity-45"}`}
         aria-label={enabled ? t("journey.soundSettings") : t("journey.soundIsOff")}
       >
-        <Icon name="sound" size={18} />
+        <Icon name="sound" size={20} />
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t("journey.ambience")} note={t("journey.sound")}>
-        <div className="space-y-6">
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("journey.ambience")}>
+        <div className="space-y-5">
+          <CarriagePicker
+            value={carriage}
+            onChange={(c) => {
+              setCarriage(c);
+              if (enabled) void ambience.enable(CARRIAGE_AMBIENCE[c]);
+            }}
+          />
           <Button
             variant={enabled ? "secondary" : "primary"}
             className="w-full"
@@ -41,16 +50,15 @@ export function SoundControl({ carriage }: { carriage: CarriageId }) {
             {enabled ? t("journey.turnSoundOff") : t("journey.turnSoundOn")}
           </Button>
           {[
-            { key: "master", labelKey: "journey.volume", hintKey: "" } as const,
-            { key: "effects", labelKey: "settings.soundEffects", hintKey: "settings.soundEffectsHint" } as const,
+            { key: "master", labelKey: "journey.volume" } as const,
+            { key: "effects", labelKey: "settings.soundEffects" } as const,
             ...CHANNELS,
           ].map((c) => (
             <label key={c.key} className="block">
               <span className="flex items-baseline justify-between">
-                <span className="text-sm text-paper">{t(c.labelKey as MessageKey)}</span>
-                <span className="tabular text-[0.8125rem] text-mist">{Math.round(mix[c.key] * 100)}</span>
+                <span className="text-[0.9375rem] text-paper">{t(c.labelKey as MessageKey)}</span>
+                <span className="figure text-mist">{Math.round(mix[c.key] * 100)}</span>
               </span>
-              {c.hintKey && <span className="block text-[0.8125rem] text-mist">{t(c.hintKey as MessageKey)}</span>}
               <input
                 type="range"
                 className="rail"

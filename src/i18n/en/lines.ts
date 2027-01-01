@@ -1,7 +1,6 @@
 const lines = {
   "lines.title": "Goals",
   "lines.newLine": "New goal",
-  "lines.noLines": "Pick an exam or assignment and write down what you need to finish. It's spread over the days you have left, and you can see when you'll be done.",
   "lines.progress": "Progress",
   "lines.tasksOnThisLine": "Tasks",
   "lines.attach": "Add",
@@ -17,7 +16,6 @@ const lines = {
   "lines.detach": "Remove",
   "lines.lineName": "Name",
   "lines.targetDate": "Date",
-  "lines.targetDateHint": "The day of the exam or when it's due.",
   "lines.notes": "Notes",
   "lines.nameRequired": "Give the goal a name.",
   "lines.back": "Goals",

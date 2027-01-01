@@ -5,7 +5,6 @@ import { at, Bar, C, shown, size, SlideFrame, Station, Stretch, Terminal, Track,
 
 interface Copy {
   title: string;
-  body: string;
   subjects: [string, string, string, string];
   over: string;
   tonight: string;
@@ -15,8 +14,7 @@ interface Copy {
 
 const COPY: Record<Locale, Copy> = {
   ko: {
-    title: "공부가 길어지면 \n남은 계획을 알아서 고쳐요",
-    body: "오늘 할 수 있는 과목은 시간만 늦추고, 못 하는 과목은 내일로 옮겨요.",
+    title: "늦어지면 \n남은 순서를 다시 짠다",
     subjects: ["수학", "영어", "국어", "과학"],
     over: "70분 더",
     tonight: "오늘 밤",
@@ -25,7 +23,6 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     title: "Run over, and the \nrest rearranges itself",
-    body: "Subjects that still fit tonight start later. The one that doesn’t moves to tomorrow.",
     subjects: ["Math", "English", "History", "Science"],
     over: "70 min over",
     tonight: "Tonight",
@@ -34,7 +31,6 @@ const COPY: Record<Locale, Copy> = {
   },
   ja: {
     title: "長引いた分だけ、\n計画を組み直します",
-    body: "今夜できる科目は時間を遅らせ、入らない科目は明日に移します。",
     subjects: ["数学", "英語", "国語", "理科"],
     over: "70分オーバー",
     tonight: "今夜",
@@ -43,7 +39,6 @@ const COPY: Record<Locale, Copy> = {
   },
   zh: {
     title: "学超时了，\n剩下的计划会自动调整",
-    body: "今晚还排得下的科目往后挪，排不下的移到明天。",
     subjects: ["数学", "英语", "语文", "科学"],
     over: "多花70分钟",
     tonight: "今晚",
@@ -56,7 +51,7 @@ const COPY: Record<Locale, Copy> = {
 export default function Replan({ active }: SlideProps) {
   const c = useCopy(COPY);
   return (
-    <SlideFrame active={active} title={c.title} body={c.body} holds={[1700, 2100, 7000]}>
+    <SlideFrame active={active} title={c.title} holds={[1700, 2100, 7000]}>
       {(scene) => <TwoLines {...scene} c={c} />}
     </SlideFrame>
   );
@@ -112,7 +107,7 @@ function TwoLines({ step, wide, h, c }: Scene & { c: Copy }) {
         <g transform={wide ? "translate(-8 0)" : "translate(0 -8)"}>
           <Bar wide={wide} length={70 * px + 8} color={C.math} style={{ transform: late ? "none" : wide ? "scaleX(0)" : "scaleY(0)", transition: "transform 1700ms linear" }} />
         </g>
-        <text x={wide ? 14 : s.station + 14} y={wide ? -s.above : 35 * px + 8} fontSize={wide ? 28 : 19} fontWeight={700} fill={C.math} style={shown(late, 1250)}>
+        <text x={wide ? 14 : s.station + 14} y={wide ? -s.above : 35 * px + 8} fontSize={wide ? 28 : 19} fontWeight={400} fill={C.math} style={shown(late, 1250)}>
           {c.over}
         </text>
       </g>

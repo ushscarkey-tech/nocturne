@@ -1,192 +1,164 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { TicketFace } from "@/core/stats";
 import type { Locale } from "@/core/types";
+import { PassingLine } from "@/components/rail/StationHeader";
+import { Ticket } from "@/components/ticket/Ticket";
 import { ButtonLink } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import { TrainWindow } from "@/components/window/TrainWindow";
 import { LOCALES, rememberLocale, useLocale } from "@/i18n";
-import { usePrefersReducedMotion } from "@/lib/hooks";
 import { isReturning } from "@/lib/returning";
 import { COPY } from "./copy";
 import { Night } from "./Night";
 import { Planner } from "./Planner";
+import { Walk } from "./Walk";
 
-const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const never = () => () => {};
 
-/** Someone who already uses the app goes straight in, before anything is painted; `?about` shows the page. */
-const GO_IN = `try{var a=localStorage,d=JSON.parse(a.getItem("nocturne:v1:demo")||"null");if((a.getItem("nocturne:mode")==="cloud"||(d&&d.profile&&d.profile.onboardedAt))&&!/[?&]about/.test(location.search)){document.documentElement.style.visibility="hidden";location.replace("${BASE}/tonight/")}}catch(e){}`;
+const FACE: TicketFace = {
+  kind: "journey",
+  serial: "1208",
+  routeCode: "NL-1208-04",
+  from: "DUSK",
+  to: "MIDNIGHT",
+  serialLong: "N1208·0417·83",
+  dateLabel: "DEC 08",
+  departure: "19:40",
+  arrival: "23:05",
+  stops: 4,
+  focused: 165,
+  carriage: "RAIN CAR",
+  seat: "7A",
+  car: "03",
+  platform: "04",
+  status: "ROUTE COMPLETE",
+  completion: 100,
+  stationMarks: ["done", "done", "done", "done"],
+  hueShift: 0.4,
+};
 
 /**
- * The front page. It does not describe the planner, it is the planner: paste
- * a scope and get the real plan, press what went wrong and watch the real
- * engine lay the night again. Exported in Korean; other languages swap in.
+ * The front page: the walk to the train, then the parts of the app that can be
+ * tried standing here. It is the real planner, the real re-planning and the
+ * real window. Exported in Korean; other languages swap in.
  */
 export function Landing() {
-  const router = useRouter();
   const locale = useLocale("ko");
   const c = COPY[locale];
-
-  useEffect(() => {
-    if (isReturning() && !new URLSearchParams(window.location.search).has("about")) router.replace("/tonight");
-    return () => {
-      document.documentElement.style.visibility = "";
-    };
-  }, [router]);
+  const back = useSyncExternalStore(never, isReturning, () => false);
+  const href = back ? "/tonight" : "/intro";
 
   return (
-    <div className="overflow-x-clip">
-      <script dangerouslySetInnerHTML={{ __html: GO_IN }} />
-      <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <span className="text-xl font-extrabold tracking-tight">Nocturne</span>
-        <div className="flex items-center gap-2">
-          <select
-            value={locale}
-            onChange={(e) => rememberLocale(e.target.value as Locale)}
-            aria-label={c.language}
-            className="h-11 rounded-lg bg-transparent px-2 text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
-          >
-            {LOCALES.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <ButtonLink href="/intro" variant="secondary" size="sm">
-            {c.open}
-          </ButtonLink>
+    <div className="overflow-x-clip bg-night-950">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 bg-[linear-gradient(rgb(8_9_10/0.75),transparent)] pb-6 pt-[env(safe-area-inset-top)]">
+        <div className="pointer-events-auto mx-auto flex h-16 max-w-[80rem] items-center justify-between px-6 sm:px-10">
+          <span className="font-sign text-[1rem] font-light tracking-[0.34em]">NOCTURNE</span>
+          <div className="flex items-center gap-5">
+            <select
+              value={locale}
+              onChange={(e) => rememberLocale(e.target.value as Locale)}
+              aria-label={c.language}
+              className="h-11 bg-transparent text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
+            >
+              {LOCALES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <ButtonLink href={href} variant="secondary" size="sm">
+              {back ? c.open : c.start}
+            </ButtonLink>
+          </div>
         </div>
       </header>
 
       <main>
-        <section className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8 sm:pt-14">
-          <h1 className="whitespace-pre-line text-[2.125rem] font-extrabold leading-[1.2] tracking-[-0.035em] sm:text-6xl sm:leading-[1.15]">{c.title}</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-paper-dim sm:mt-6 sm:text-xl">{c.lead}</p>
-          <div className="mt-8 sm:mt-12">
-            <Planner key={locale} c={c} />
-          </div>
-        </section>
+        <Walk c={c} href={href} />
 
-        <section className="bg-night-950 py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <Night c={c} />
-            <p className="mt-16 max-w-2xl text-lg leading-relaxed text-paper-dim">{c.survey}</p>
-          </div>
-        </section>
+        <Band>
+          <h2 className={H2}>{c.planTitle}</h2>
+          <PassingLine className="mt-8" />
+          <Planner key={locale} c={c} />
+        </Band>
 
-        <Ride c={c} />
+        <Band>
+          <Night c={c} />
+        </Band>
 
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 sm:px-8 sm:py-28 md:grid-cols-2 md:gap-16">
-          <div className="md:order-2">
-            <h2 className="text-3xl font-extrabold leading-tight tracking-[-0.03em] sm:text-[2.75rem]">{c.ticketTitle}</h2>
-            <p className="mt-4 text-lg leading-relaxed text-paper-dim">{c.ticketLead}</p>
-          </div>
-          <Image src={`${BASE}/landing/ticket.webp`} width={720} height={946} alt={c.ticketAlt} className="mx-auto w-full max-w-[21rem] -rotate-2 drop-shadow-[0_30px_40px_rgba(0,0,0,0.45)]" />
-        </section>
+        <Window title={c.rideTitle} task={c.rideTask} />
 
-        <section className="bg-night-850 py-20 sm:py-28">
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8 md:grid-cols-2 md:gap-16">
-            <div>
-              <h2 className="text-3xl font-extrabold leading-tight tracking-[-0.03em] sm:text-[2.75rem]">{c.priceTitle}</h2>
-              <p className="mt-4 text-lg leading-relaxed text-paper-dim">{c.priceLead}</p>
-              <ButtonLink href="/intro" variant="primary" size="lg" className="mt-8">
-                {c.start}
-              </ButtonLink>
-            </div>
-            <div>
-              <p className="leading-relaxed text-paper-dim">{c.priceSoon}</p>
-              <dl className="mt-5 divide-y divide-rule-soft">
-                {c.prices.map(([name, price]) => (
-                  <div key={name} className="flex items-baseline justify-between py-3">
-                    <dt>{name}</dt>
-                    <dd className="text-xl font-bold tabular">{price}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-3 text-[0.9375rem] leading-relaxed text-mist">{c.priceNote}</p>
+        <Band>
+          <div className="grid items-center gap-14 md:grid-cols-2">
+            <h2 className={`${H2} md:order-2`}>{c.ticketTitle}</h2>
+            <div className="mx-auto w-full max-w-[20rem]">
+              <Ticket face={FACE} style="moon" size="lg" />
             </div>
           </div>
-        </section>
+        </Band>
 
-        <section className="mx-auto max-w-3xl px-5 py-20 sm:px-8 sm:py-28">
-          <h2 className="text-3xl font-extrabold tracking-[-0.03em]">{c.factsTitle}</h2>
-          <div className="mt-6 divide-y divide-rule-soft">
-            {c.facts.map(([q, a]) => (
-              <details key={q} className="group">
-                <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
-                  {q}
-                  <Icon name="chevron" size={18} className="shrink-0 text-mist transition-transform group-open:rotate-90" />
-                </summary>
-                <p className="pb-6 pr-8 leading-relaxed text-paper-dim">{a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-5 pb-24 text-center sm:px-8">
-          <h2 className="text-3xl font-extrabold tracking-[-0.03em] sm:text-5xl">{c.endTitle}</h2>
-          <ButtonLink href="/intro" variant="primary" size="lg" className="mt-8 px-12">
-            {c.start}
+        <section className="px-6 pb-36 pt-16 text-center">
+          <h2 className={H2}>{c.endTitle}</h2>
+          <PassingLine className="mx-auto mt-8 max-w-md" />
+          <ButtonLink href={href} variant="primary" size="lg" className="mt-10 min-w-44">
+            {c.board}
           </ButtonLink>
         </section>
       </main>
-
-      <footer className="border-t border-rule-soft">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-[0.9375rem] text-mist sm:px-8">
-          <p>{c.made}</p>
-          <Link href="/intro" className="inline-flex min-h-11 items-center hover:text-paper">
-            {c.intro}
-          </Link>
-        </div>
-      </footer>
     </div>
   );
 }
 
-/** The window, edge to edge. It plays only while it is on screen. */
-function Ride({ c }: { c: (typeof COPY)["ko"] }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const reduced = usePrefersReducedMotion();
-  const [near, setNear] = useState(false);
+const H2 = "whitespace-pre-line text-[clamp(2.25rem,5.4vw,4.25rem)] font-extralight leading-[1.14] tracking-[-0.02em] [word-break:keep-all]";
 
+/** A stretch of the page that comes up as it is reached. */
+function Band({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const [seen, setSeen] = useState(true);
   useEffect(() => {
     const el = ref.current;
-    if (!el || reduced) return;
-    const load = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "600px" });
-    const play = new IntersectionObserver(([e]) => (e.isIntersecting ? void el.play().catch(() => {}) : el.pause()), { threshold: 0.2 });
-    load.observe(el);
-    play.observe(el);
+    if (!el || el.getBoundingClientRect().top < window.innerHeight) return;
+    const off = setTimeout(() => setSeen(false), 0);
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (clearTimeout(off), setSeen(true), io.disconnect()), { rootMargin: "0px 0px -18% 0px" });
+    io.observe(el);
     return () => {
-      load.disconnect();
-      play.disconnect();
+      clearTimeout(off);
+      io.disconnect();
     };
-  }, [reduced]);
-
+  }, []);
   return (
-    <section>
-      <video
-        ref={ref}
-        className="aspect-[4/5] w-full bg-night-950 object-cover sm:aspect-[16/9] lg:max-h-[86vh]"
-        poster={`${BASE}/landing/ride-poster.jpg`}
-        muted
-        loop
-        playsInline
-        preload="none"
-        aria-label={c.rideAlt}
-      >
-        {near && (
-          <>
-            <source src={`${BASE}/landing/ride.webm`} type="video/webm" />
-            <source src={`${BASE}/landing/ride.mp4`} type="video/mp4" />
-          </>
-        )}
-      </video>
-      <div className="mx-auto grid max-w-6xl gap-4 px-5 pt-10 sm:px-8 sm:pt-14 md:grid-cols-2 md:gap-16">
-        <h2 className="whitespace-pre-line text-3xl font-extrabold leading-tight tracking-[-0.03em] sm:text-[2.75rem]">{c.rideTitle}</h2>
-        <p className="text-lg leading-relaxed text-paper-dim md:pt-2">{c.rideLead}</p>
-      </div>
+    <section ref={ref} className={`mx-auto max-w-[80rem] px-6 py-24 transition-[opacity,transform] duration-[1100ms] ease-[var(--ease-glide)] motion-reduce:!opacity-100 sm:px-10 sm:py-36 ${seen ? "" : "translate-y-10 opacity-0"}`}>
+      {children}
+    </section>
+  );
+}
+
+const RAIN = { rain: 1, moon: 0, tunnel: 0 };
+
+/** The app's own window, running. Mounted only while it is near, so nothing draws out of sight. */
+function Window({ title, task }: { title: string; task: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const [near, setNear] = useState(false);
+  const [left, setLeft] = useState(25 * 60);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "20% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!near) return;
+    void import("@/components/window/engine").then(({ pane }) => pane.run());
+    const id = setInterval(() => setLeft((s) => (s > 1 ? s - 1 : 25 * 60)), 1000);
+    return () => clearInterval(id);
+  }, [near]);
+  const big = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <section ref={ref} className="relative h-dvh bg-night-950">
+      {near && <TrainWindow className="absolute inset-0" words={{ big, small: task }} weather={RAIN} draw={false} label={task} />}
+      <h2 className="pointer-events-none absolute inset-x-0 bottom-[max(2.5rem,env(safe-area-inset-bottom))] whitespace-pre-line px-6 text-center text-[clamp(1.75rem,3.6vw,2.75rem)] font-extralight leading-tight [text-shadow:0_2px_30px_rgb(0_0_0/0.9)]">{title}</h2>
     </section>
   );
 }

@@ -11,7 +11,6 @@ const onboarding: Partial<Record<keyof typeof source, string>> = {
   "onboarding.skip": "スキップ",
   "onboarding.weekdays": "平日",
   "onboarding.whenQ": "いつ勉強できますか？",
-  "onboarding.whenHint": "この時間の中だけで計画します。曜日ごとの時間は、あとで変えられます。",
 };
 
 export default onboarding;

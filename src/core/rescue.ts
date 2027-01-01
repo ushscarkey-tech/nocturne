@@ -1,7 +1,7 @@
 /**
  * When the work won't fit before a deadline, don't just say so: work out
  * how it can. Remedies are tried in order of how little they ask of the
- * traveller, each measured by re-running the allocator:
+ * traveller:
  *
  *   1. shorter Station Stops;
  *   2. a little more study time, spread over the days before the deadline
@@ -9,14 +9,21 @@
  *   3. trimming the time planned for the less important tasks;
  *   4. as a last resort, moving the least important deadlines back.
  *
- * The most important work (importance 5) is never trimmed or moved.
+ * The most important work (importance 5) is never trimmed or moved, and
+ * nothing moves past the day of the goal it belongs to.
+ *
+ * Steps are searched for with the allocator alone, which is quick, and then
+ * measured by really carrying them out: what a step promises, and what is
+ * said to be left, is what the forecast shows once it has been applied.
  *
  * Pure: data in, a plan out. Applying it is up to the caller.
  */
-import { allocate, isRecurring, worstConflict, type Forecast } from "./allocate";
+import { allocate, isRecurring, worstConflict, type Conflict, type Forecast } from "./allocate";
 import { availabilityForDate, MIN_USEFUL_MINUTES, stopsOf, type Stops } from "./availability";
 import { newId } from "./ids";
-import { replan, type OpResult } from "./ops";
+import { schedulingProfile } from "./learning";
+import { lastDayBefore, replan, type OpResult } from "./ops";
+import { forecast } from "./planner";
 import { addDays, diffDays, formatHM, roundUp, serviceDate, serviceMinutes } from "./time";
 import type { DateKey, NocturneData, StudyWindow, Task } from "./types";
 
@@ -36,8 +43,14 @@ export type RescueStep =
 export interface RescuePlan {
   /** The deadline that is short. */
   deadline: DateKey;
-  /** Focus minutes missing now. */
+  /** Focus minutes missing now: the conflict the traveller is shown. */
   shortfall: number;
+  /** Minutes won by planning tonight again, before any step. */
+  replan: number;
+  /**
+   * shortfall = replan + every step's gain + left. Empty with left 0 means
+   * planning again is enough; empty with left > 0 means nothing helps.
+   */
   steps: RescueStep[];
   /** Minutes still missing after every step (0 = everything fits). */
   left: number;
@@ -65,7 +78,7 @@ interface Trial {
  * The route as it would be if re-planned now: today's unstarted stations are
  * open to change, as they are the moment anything is applied.
  */
-function evaluate(data: NocturneData, now: Date, trial: Trial): Forecast {
+function allocateFresh(data: NocturneData, now: Date, trial: Trial): Forecast {
   const today = serviceDate(now);
   const sessions = data.sessions.filter((s) => !(s.date === today && s.status === "planned" && !s.locked));
   return allocate({ tasks: trial.tasks, windows: trial.windows, sessions, now, keepTodayPlan: false, stops: trial.stops });
@@ -87,16 +100,80 @@ function extraWindow(userId: string, e: ExtraTime): StudyWindow {
   };
 }
 
+/** Work that only exists while searching: the minutes an earlier search fell short by. */
+function padding(userId: string, minutes: number, deadline: DateKey, now: Date): Task {
+  const at = now.toISOString();
+  return {
+    id: "rescue-padding",
+    userId,
+    title: "",
+    description: "",
+    deadline,
+    estimatedMinutes: minutes,
+    userEstimatedMinutes: null,
+    remainingMinutes: minutes,
+    interest: 3,
+    difficulty: 3,
+    importance: 1,
+    splittable: true,
+    minSessionMinutes: 15,
+    maxSessionMinutes: 60,
+    recurrence: null,
+    status: "active",
+    lineId: null,
+    createdAt: at,
+    updatedAt: at,
+    completedAt: null,
+  };
+}
+
+/** What the traveller sees as missing. */
+function shownConflict(d: NocturneData, now: Date): Conflict | null {
+  return worstConflict(forecast({ tasks: d.tasks, windows: d.windows, sessions: d.sessions, userId: d.profile.id, stops: stopsOf(d.profile) }, now));
+}
+
+/** A search can miss by what whole stations leave unused; it is run again asking for that much more. */
+const PASSES = 3;
+
 export function rescuePlan(data: NocturneData, now: Date): RescuePlan | null {
+  const shown = shownConflict(data, now);
+  if (!shown) return null;
+  const shortfall = shown.shortfallMinutes;
+  const focusProfile = schedulingProfile(data, now);
+  const after = (steps: RescueStep[]) => shownConflict(replan(withSteps(data, steps, now), "task-change", now, { focusProfile }).data, now)?.shortfallMinutes ?? 0;
+
+  const start = Math.min(shortfall, after([]));
+  const deadline = shown.deadline < serviceDate(now) ? serviceDate(now) : shown.deadline;
+  let best: RescuePlan = { deadline, shortfall, replan: shortfall - start, steps: [], left: start };
+  for (let pass = 0, margin = 0; pass < PASSES && best.left > 0; pass++) {
+    // Keep the steps that help, each with what it really wins.
+    const steps: RescueStep[] = [];
+    let left = start;
+    for (const step of searchSteps(data, now, { ...shown, deadline }, margin)) {
+      const then = after([...steps, step]);
+      if (left - then < 1) continue;
+      steps.push({ ...step, gain: left - then });
+      left = then;
+    }
+    if (left < best.left) best = { ...best, steps, left };
+    margin += Math.max(5, left);
+  }
+  return best;
+}
+
+/** Remedies for the worst shortage by the allocator's arithmetic, as if `margin` more minutes were due. */
+function searchSteps(data: NocturneData, now: Date, shown: Conflict, margin: number): RescueStep[] {
   const today = serviceDate(now);
+  const extra = margin > 0 ? [padding(data.profile.id, margin, shown.deadline, now)] : [];
+  const evaluate = (t: Trial) => allocateFresh(data, now, { ...t, tasks: [...t.tasks, ...extra] });
   let trial: Trial = { tasks: data.tasks, windows: data.windows, stops: stopsOf(data.profile) };
-  const first = worstConflict(evaluate(data, now, trial));
-  if (!first) return null;
+  const first = worstConflict(evaluate(trial));
+  if (!first) return [];
   const deadline = first.deadline < today ? today : first.deadline;
   const shortfall = first.shortfallMinutes;
   const steps: RescueStep[] = [];
   let left = shortfall;
-  const measure = (t: Trial) => shortOf(evaluate(data, now, t));
+  const measure = (t: Trial) => shortOf(evaluate(t));
 
   // 1) Shorter Station Stops.
   if (trial.stops === "normal") {
@@ -139,8 +216,9 @@ export function rescuePlan(data: NocturneData, now: Date): RescuePlan | null {
     for (let round = 0; round < slots.length * 4 && best.left > 0; round++) {
       const open = slots.filter((s) => s.extra < s.room);
       if (open.length === 0) break;
-      const pick = open.reduce((a, b) => (b.extra < a.extra ? b : a));
-      pick.extra = Math.min(pick.room, pick.extra + STEP);
+      // Far deadlines with a lot missing: several days at once, or this would take forever.
+      const batch = Math.max(1, Math.ceil(best.left / (STEP * 8)));
+      for (const pick of [...open].sort((a, b) => a.extra - b.extra).slice(0, batch)) pick.extra = Math.min(pick.room, pick.extra + STEP);
       const windows = build();
       const after = measure({ ...trial, windows: [...trial.windows, ...windows.map((e) => extraWindow(data.profile.id, e))] });
       if (after < best.left) best = { windows, left: after };
@@ -207,6 +285,9 @@ export function rescuePlan(data: NocturneData, now: Date): RescuePlan | null {
       windows: [...t.windows, ...laterTime(upTo).map((e) => extraWindow(data.profile.id, e))],
     });
     const lastDay = addDays(deadline, POSTPONE_DAYS);
+    // Work for a goal stays before its day.
+    const targets = new Map(data.lines.filter((l) => l.targetDate && l.targetDate >= today).map((l) => [l.id, lastDayBefore(l.targetDate!, today)]));
+    const latest = new Map(trial.tasks.filter((t) => t.lineId && targets.has(t.lineId)).map((t) => [t.id, targets.get(t.lineId!)!]));
     const involved = trial.tasks
       .filter((t) => t.status === "active" && !isRecurring(t) && t.deadline && t.deadline <= deadline && t.importance < 5)
       .sort((a, b) => a.importance - b.importance || b.remainingMinutes - a.remainingMinutes);
@@ -219,6 +300,7 @@ export function rescuePlan(data: NocturneData, now: Date): RescuePlan | null {
       let best: { to: DateKey; next: Task[]; after: number } | null = null;
       for (let k = 1; k <= POSTPONE_DAYS; k++) {
         const to = addDays(from < today ? today : from, k);
+        if (latest.has(t.id) && to > latest.get(t.id)!) break;
         const next = tasks.map((x) => (x.id === t.id ? { ...x, deadline: to } : x));
         const after = measure(withTime(lastDay, { ...trial, tasks: next }));
         if (!best || after < best.after) best = { to, next, after };
@@ -263,11 +345,15 @@ export function rescuePlan(data: NocturneData, now: Date): RescuePlan | null {
     }
   }
 
-  return { deadline, shortfall, steps, left };
+  return steps;
 }
 
 /** Carry out some or all of a plan's steps, then re-plan tonight once. */
 export function applyRescue(data: NocturneData, steps: RescueStep[], now: Date): OpResult {
+  return replan(withSteps(data, steps, now), "task-change", now);
+}
+
+function withSteps(data: NocturneData, steps: RescueStep[], now: Date): NocturneData {
   const at = now.toISOString();
   let next = data;
   for (const step of steps) {
@@ -300,5 +386,5 @@ export function applyRescue(data: NocturneData, steps: RescueStep[], now: Date):
       };
     }
   }
-  return replan(next, "task-change", now);
+  return next;
 }

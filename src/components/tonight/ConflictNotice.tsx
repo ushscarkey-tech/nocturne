@@ -31,10 +31,7 @@ export function ConflictNotice({
         aria-labelledby="conflict-title"
         className="mt-7"
       >
-        <p id="conflict-title" className="text-lg font-bold text-signal">
-          {t("conflict.routeConflict")}
-        </p>
-        <p className="mt-2 max-w-md text-[0.9375rem] leading-relaxed text-paper-dim">
+        <p id="conflict-title" className="text-[1.0625rem]">
           {t("conflict.notEnoughTime", {
             date: fmt.shortDate(conflict.deadline),
           })}
@@ -57,22 +54,22 @@ export function ConflictNotice({
 function ConflictFigures({ conflict }: { conflict: Conflict }) {
   const { t, fmt } = useI18n();
   return (
-    <dl className="mt-4 grid max-w-sm grid-cols-3 gap-4 tabular">
+    <dl className="mt-4 grid max-w-md grid-cols-3 gap-4">
       <div>
-        <dt className="eyebrow text-sm">{t("conflict.required")}</dt>
-        <dd className="mt-1 text-paper">
+        <dt className="text-[0.9375rem] text-mist">{t("conflict.required")}</dt>
+        <dd className="mt-0.5 text-[1.1875rem] font-light">
           {fmt.duration(conflict.requiredMinutes)}
         </dd>
       </div>
       <div>
-        <dt className="eyebrow text-sm">{t("conflict.available")}</dt>
-        <dd className="mt-1 text-paper">
+        <dt className="text-[0.9375rem] text-mist">{t("conflict.available")}</dt>
+        <dd className="mt-0.5 text-[1.1875rem] font-light">
           {fmt.duration(conflict.availableMinutes)}
         </dd>
       </div>
       <div>
-        <dt className="eyebrow text-sm">{t("conflict.shortfall")}</dt>
-        <dd className="mt-1 text-signal">
+        <dt className="text-[0.9375rem] text-mist">{t("conflict.shortfall")}</dt>
+        <dd className="mt-0.5 text-[1.1875rem] font-light text-signal">
           {fmt.duration(conflict.shortfallMinutes)}
         </dd>
       </div>
@@ -111,16 +108,12 @@ function ResolveSheet({
       open={open}
       onClose={onClose}
       title={conflict ? t("conflict.resolveTitle") : t("conflict.clearTitle")}
-      note={t("conflict.eyebrow")}
     >
       {conflict ? (
         <>
           <RescuePlan data={data} now={now} />
           <div className="mt-6" />
           <ConflictFigures conflict={conflict} />
-          <p className="mt-6 text-[0.9375rem] leading-relaxed text-mist">
-            {t("conflict.resolutionNote")}
-          </p>
           <ul className="mt-4 divide-y divide-rule-soft">
             {involved.map((task) => (
               <li key={task.id} className="py-4">
@@ -131,7 +124,7 @@ function ResolveSheet({
                   >
                     {task.title}
                   </Link>
-                  <span className="shrink-0 tabular text-sm text-mist">
+                  <span className="shrink-0 tabular text-[0.9375rem] text-mist">
                     {task.deadline
                       ? fmt.relativeDay(today, task.deadline)
                       : t("common.someday")}{" "}

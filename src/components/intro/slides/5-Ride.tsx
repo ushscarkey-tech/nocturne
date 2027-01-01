@@ -6,7 +6,6 @@ import { at, C, shown, size, SlideFrame, Station, Terminal, useCopy, useReducedM
 
 interface Copy {
   title: string;
-  body: string;
   math: string;
   english: string;
   left: (min: number) => string;
@@ -20,8 +19,7 @@ interface Copy {
 
 const COPY: Record<Locale, Copy> = {
   ko: {
-    title: "공부하면 열차가 달리고, \n끝나면 승차권이 나와요",
-    body: "달리는 동안에는 지금 할 일과 남은 시간만 보여요.",
+    title: "달리는 동안은 시간만, \n도착하면 승차권 한 장",
     math: "수학",
     english: "영어",
     left: (n) => `${n}분 남음`,
@@ -34,7 +32,6 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     title: "Ride while you study, \nend with a ticket",
-    body: "On the way you only see what you are doing and how long is left.",
     math: "Math",
     english: "English",
     left: (n) => `${n} min left`,
@@ -47,7 +44,6 @@ const COPY: Record<Locale, Copy> = {
   },
   ja: {
     title: "勉強中は列車が走り、\n最後にチケットが出ます",
-    body: "走っている間は、今やることと残り時間だけが見えます。",
     math: "数学",
     english: "英語",
     left: (n) => `残り${n}分`,
@@ -60,7 +56,6 @@ const COPY: Record<Locale, Copy> = {
   },
   zh: {
     title: "学习时列车一直开，\n学完会得到一张车票",
-    body: "途中只显示正在学的内容和剩余时间。",
     math: "数学",
     english: "英语",
     left: (n) => `还剩${n}分钟`,
@@ -79,7 +74,7 @@ const LEG = 1400;
 export default function Ride({ active }: SlideProps) {
   const c = useCopy(COPY);
   return (
-    <SlideFrame active={active} title={c.title} body={c.body} holds={[700, LEG + 200, LEG + 200, LEG + 200, LEG + 500, 1500, 7000]} tallH={[410, 500]}>
+    <SlideFrame active={active} title={c.title} holds={[700, LEG + 200, LEG + 200, LEG + 200, LEG + 500, 1500, 7000]} tallH={[410, 500]}>
       {(scene) => <Night {...scene} c={c} />}
     </SlideFrame>
   );
@@ -106,23 +101,23 @@ function Night({ step, wide, h, c }: Scene & { c: Copy }) {
         {SUBJECTS.map((subject, i) => (
           <g key={i}>
             <Station wide={wide} x={i * spacing} />
-            <text x={i * spacing} y={wide ? 72 : 38} textAnchor="middle" fontSize={wide ? 27 : 18} fontWeight={600} fill={C.dim} style={shown(i >= reached - 1)}>
+            <text x={i * spacing} y={wide ? 72 : 38} textAnchor="middle" fontSize={wide ? 27 : 18} fontWeight={400} fill={C.dim} style={shown(i >= reached - 1)}>
               {c[subject]}
             </text>
           </g>
         ))}
         <Terminal wide={wide} x={4 * spacing} y={0} />
-        <text x={4 * spacing} y={wide ? 72 : 38} textAnchor="middle" fontSize={wide ? 27 : 18} fontWeight={700} fill={C.paper}>
+        <text x={4 * spacing} y={wide ? 72 : 38} textAnchor="middle" fontSize={wide ? 27 : 18} fontWeight={400} fill={C.paper}>
           {c.terminal}
         </text>
       </g>
 
       <g style={at(cx, line - s.line / 2, 0)}>
         <Train wide={wide}>
-          <text y={wide ? -10 : -5} textAnchor="middle" fontSize={wide ? 40 : 25} fontWeight={700} fill={C.paper}>
+          <text y={wide ? -10 : -5} textAnchor="middle" fontSize={wide ? 44 : 27} fontWeight={400} fill={C.paper}>
             {arrived ? c.terminal : c[SUBJECTS[leg]]}
           </text>
-          <text y={wide ? 30 : 21} textAnchor="middle" fontSize={wide ? 27 : 18} fontWeight={500} fill={C.dim} className="tabular">
+          <text y={wide ? 30 : 21} textAnchor="middle" fontSize={wide ? 25 : 18} fontWeight={400} fill={C.dim} className="tabular">
             {arrived ? c.arrived : <Left key={leg} running={step >= 1} text={c.left} />}
           </text>
         </Train>
@@ -147,25 +142,13 @@ function Left({ running, text }: { running: boolean; text: (min: number) => stri
   return text(min);
 }
 
-/** One old carriage from the side, its wheels on the origin; the words go in its big window. */
+/** The train, as far as you see it at night: a light on the line, and the words over it. */
 function Train({ wide, children }: { wide: boolean; children: React.ReactNode }) {
-  const k = wide ? 1 : 0.55;
-  const [w, h] = [540, 200];
-  const top = -h - 20;
+  const w = wide ? 120 : 64;
   return (
     <>
-      <g transform={`scale(${k})`}>
-        {[-196, -136, 136, 196].map((x) => (
-          <circle key={x} cx={x} cy={-19} r={19} fill="#cfc6ad" stroke={C.deep} strokeWidth={9} />
-        ))}
-        <rect x={-w / 2} y={top} width={w} height={h - 12} rx={26} fill="#4d8370" />
-        <rect x={-w / 2} y={-62} width={w} height={14} fill="#cfc6ad" />
-        <rect x={-150} y={top + 24} width={300} height={112} rx={12} fill={C.deep} />
-        {[-240, 172].map((x) => (
-          <rect key={x} x={x} y={top + 24} width={68} height={82} rx={10} fill={C.paper} />
-        ))}
-      </g>
-      <g transform={`translate(0 ${(top + 80) * k})`}>{children}</g>
+      <rect x={-w / 2} y={wide ? -1 : -0.5} width={w} height={wide ? 7 : 5} rx={3.5} fill="#ffe9c2" style={{ filter: "drop-shadow(0 0 12px rgb(255 206 136 / .8))" }} />
+      <g transform={`translate(0 ${wide ? -112 : -56})`}>{children}</g>
     </>
   );
 }
@@ -182,18 +165,18 @@ function TicketPaper({ c, out, stamped }: { c: Copy; out: boolean; stamped: bool
       </clipPath>
       <g clipPath={`url(#${clip})`}>
         <g style={at(0, out ? 0 : -232, 1300, { delay: 150, ease: "cubic-bezier(0.3,0,0.2,1)" })}>
-          <rect width={250} height={224} rx={8} fill={C.paper} />
+          <rect width={250} height={224} rx={3} fill={C.paper} />
           <circle cx={0} cy={132} r={9} fill={C.ground} />
           <circle cx={250} cy={132} r={9} fill={C.ground} />
           <path d="M18 132H232" stroke={INK} strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="4 5" />
           <g fill={INK}>
-            <text x={18} y={36} fontSize={17} fontWeight={800}>
+            <text x={18} y={36} fontSize={17} fontWeight={400}>
               Nocturne
             </text>
             <text x={232} y={36} textAnchor="end" fontSize={16} fontWeight={500}>
               {c.date}
             </text>
-            <g className="font-mono" fontSize={31} fontWeight={500} letterSpacing={-1}>
+            <g className="font-sign" fontSize={38} fontWeight={300} letterSpacing={-1}>
               <text x={17} y={80}>
                 19:00
               </text>
@@ -201,32 +184,28 @@ function TicketPaper({ c, out, stamped }: { c: Copy; out: boolean; stamped: bool
                 20:55
               </text>
             </g>
-            <text x={18} y={168} fontSize={16} fontWeight={600}>
+            <text x={18} y={168} fontSize={16} fontWeight={400}>
               {c.focused}
             </text>
-            <text x={18} y={196} fontSize={16} fontWeight={600}>
+            <text x={18} y={196} fontSize={16} fontWeight={400}>
               {c.stops}
             </text>
           </g>
           {/* The line that was ridden. */}
           {SUBJECTS.map((subject, i) => (
-            <rect key={i} x={22 + i * 50} y={99} width={51} height={9} fill={C[subject]} />
+            <rect key={i} x={22 + i * 50} y={102} width={48} height={3} fill={C[subject]} />
           ))}
-          {SUBJECTS.map((_, i) => (
-            <circle key={i} cx={24 + i * 50} cy={103.5} r={5.5} fill={C.paper} stroke={INK} strokeWidth={2.5} />
-          ))}
-          <rect x={218} y={96.5} width={14} height={14} rx={3} fill={INK} />
           <g transform="translate(197 180)">
             <g style={{ opacity: stamped ? 0.85 : 0, transform: `rotate(-12deg) scale(${stamped ? 1 : 1.5})`, transition: "opacity 160ms ease, transform 260ms cubic-bezier(0.3,0,0.4,1)" }}>
-              <circle r={33} fill="none" stroke="#a3332a" strokeWidth={3.5} />
-              <text y={6} textAnchor="middle" fontSize={c.stamp.length > 4 ? 15 : 20} fontWeight={800} fill="#a3332a">
+              <circle r={33} fill="none" stroke="#a3332a" strokeWidth={1.8} />
+              <text y={6} textAnchor="middle" fontSize={c.stamp.length > 4 ? 15 : 20} fontWeight={400} fill="#a3332a">
                 {c.stamp}
               </text>
             </g>
           </g>
         </g>
       </g>
-      <rect x={-14} y={-6} width={278} height={10} rx={5} fill={C.track} />
+      <rect x={-14} y={-4} width={278} height={5} rx={2.5} fill="#000" stroke="#d8b988" strokeOpacity={0.5} strokeWidth={1} />
     </g>
   );
 }

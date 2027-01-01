@@ -21,7 +21,7 @@ export function EstimateNote({ taskId }: { taskId: string }) {
 
   if (task.userEstimatedMinutes !== null) {
     return (
-      <p className="text-sm text-mist">
+      <p className="text-[0.9375rem] text-mist">
         {t("quickadd.yourEstimate")} {fmt.duration(task.userEstimatedMinutes)} · {t("quickadd.inUse")} {fmt.duration(task.estimatedMinutes)} ·{" "}
         <button type="button" className="min-h-9 underline underline-offset-4 hover:text-paper" onClick={() => revertEstimate(task.id)}>
           {t("quickadd.revert", { min: task.userEstimatedMinutes })}
@@ -34,7 +34,7 @@ export function EstimateNote({ taskId }: { taskId: string }) {
   const c = calibrate(data, task, task.estimatedMinutes);
   if (!c) return null;
   return (
-    <div className="animate-rise rounded-lg bg-night-700 px-4 py-3">
+    <div className="animate-rise border-l border-lamp pl-3.5">
       <p className="text-[0.9375rem] text-paper-dim">
         {c.ratio > 1 ? t("quickadd.calibrationLonger", { task: c.example }) : t("quickadd.calibrationShorter", { task: c.example })}
       </p>

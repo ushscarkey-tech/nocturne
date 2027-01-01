@@ -1,10 +1,10 @@
 // Nocturne's service worker: the app opens even without a connection.
 // Pages are fetched fresh when online (so a new version shows up at once),
 // with a short timeout before the last copy is used; build files, fonts and
-// textures come straight from the cache.
+// photographs come straight from the cache.
 //
 // Every deploy gets its own caches, and older ones are deleted on activation,
-// so changed fonts, textures and icons reach existing users and old build
+// so changed fonts, photographs and icons reach existing users and old build
 // chunks don't pile up (a full origin is evicted whole under storage
 // pressure, and that would take the traveller's local data with it).
 // The deploy workflow stamps BUILD below; elsewhere a `?v=` on the script URL
@@ -14,7 +14,7 @@ const VERSION = BUILD.indexOf("__NOCTURNE") === 0 ? new URL(self.location.href).
 const PAGES = "nocturne-pages-" + VERSION;
 const ASSETS = "nocturne-assets-" + VERSION;
 const SCOPE = new URL(self.registration.scope).pathname;
-const FOREVER = ["_next/static/", "fonts/", "textures/", "icons/"].map((p) => SCOPE + p);
+const FOREVER = ["_next/static/", "fonts/", "scene/", "landing/walk/", "icons/"].map((p) => SCOPE + p);
 const START = SCOPE + "tonight/";
 /** How long a page request waits for the network before the cached copy is used. */
 const NETWORK_TIMEOUT_MS = 3000;

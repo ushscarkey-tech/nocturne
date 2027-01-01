@@ -4,8 +4,8 @@
  * Shared pieces for the intro deck (src/app/intro). Each slide is its own file
  * under ./slides, exports a default component taking `SlideProps`, keeps its
  * copy for all four languages in the file (`useCopy`), and draws one picture
- * the way a metro map is drawn: a thick coloured line, round white stations,
- * a square terminal. Pictures are plain SVG moved by transforms, with a still,
+ * the way a metro map is drawn: a thin coloured line, small round stations,
+ * a buffer at the end. Pictures are plain SVG moved by transforms, with a still,
  * finished frame for reduced motion.
  */
 
@@ -28,10 +28,10 @@ export const C = {
   dim: "var(--color-paper-dim)",
   mist: "var(--color-mist)",
   signal: "var(--color-signal)",
-  math: "#f58a4b",
-  english: "#4fb3e8",
-  korean: "#7ccf6a",
-  science: "#b79bf2",
+  math: "#c9986b",
+  english: "#8fa9c4",
+  korean: "#8fae94",
+  science: "#a99bc4",
 } as const;
 
 /** This slide's words in the reader's language. */
@@ -125,14 +125,13 @@ const WIDE = 1120;
 const TALL = 360;
 
 /**
- * The frame every slide shares: the title and one sentence, then the picture
+ * The frame every slide shares: the title, then the picture
  * filling what is left of the screen. On a phone held sideways they sit side
  * by side.
  */
 export function SlideFrame({
   active,
   title,
-  body,
   holds,
   wideH = 470,
   tallH = [380, 540],
@@ -142,7 +141,6 @@ export function SlideFrame({
   active: boolean;
   /** `\n` is where the line turns on a phone; elsewhere it runs on. */
   title: string;
-  body: string;
   /** How long each step of the picture stays, in ms. */
   holds: number[];
   wideH?: number;
@@ -167,7 +165,7 @@ export function SlideFrame({
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-5 pb-2 pt-3 md:px-8 md:pt-[min(4vh,2.5rem)] [@media(max-height:559px)_and_(min-width:560px)]:flex-row [@media(max-height:559px)_and_(min-width:560px)]:items-center [@media(max-height:559px)_and_(min-width:560px)]:gap-8">
       <div className="min-w-0 shrink-0 [@media(max-height:559px)_and_(min-width:560px)]:flex-1">
         <Reveal active={active} delay={60}>
-          <h1 className="font-display text-[1.75rem] leading-[1.25] text-paper !text-balance min-[380px]:text-[2rem] md:text-[2.5rem] lg:text-[2.75rem] [@media(max-height:559px)]:text-2xl">
+          <h1 className="font-display !font-extralight text-[2rem] leading-[1.25] text-paper !text-balance md:text-[2.75rem] lg:text-[3.25rem] [@media(max-height:559px)]:text-2xl">
             {title.split("\n").map((part, i) => (
               <Fragment key={part}>
                 {i > 0 && <br className="md:hidden" />}
@@ -175,9 +173,6 @@ export function SlideFrame({
               </Fragment>
             ))}
           </h1>
-        </Reveal>
-        <Reveal active={active} delay={160}>
-          <p className="mt-3 [@media(max-height:600px)_and_(max-width:559px)]:hidden text-base leading-relaxed text-paper-dim md:text-xl [@media(max-height:559px)]:!text-base">{body}</p>
         </Reveal>
         {action && (
           <Reveal active={active} delay={260} className="hidden md:block">
@@ -221,7 +216,7 @@ export function shown(on: boolean, delay = 0, ms = 450): CSSProperties {
 
 /** How big things are drawn, lying down and standing up. */
 export const size = (wide: boolean) =>
-  wide ? { line: 36, station: 24, ring: 8, terminal: 54, name: 34, note: 25, above: 48, below: 68 } : { line: 24, station: 15, ring: 5, terminal: 32, name: 23, note: 18, above: 0, below: 0 };
+  wide ? { line: 5, station: 9, ring: 7, terminal: 26, name: 32, note: 25, above: 34, below: 52 } : { line: 4, station: 7, ring: 5, terminal: 20, name: 22, note: 18, above: 0, below: 0 };
 
 /** A round white station, cut out of the line it sits on. */
 export function Station({ wide, x = 0, y = 0, scale = 1 }: { wide: boolean; x?: number; y?: number; scale?: number }) {
@@ -229,15 +224,15 @@ export function Station({ wide, x = 0, y = 0, scale = 1 }: { wide: boolean; x?: 
   return <circle cx={x} cy={y} r={s.station * scale} fill={C.paper} stroke={C.ground} strokeWidth={s.ring * scale} />;
 }
 
-/** The square at the end of a line. */
+/** The buffer at the end of a line. */
 export function Terminal({ wide, x, y }: { wide: boolean; x: number; y: number }) {
   const t = size(wide).terminal;
-  return <rect x={x - t / 2} y={y - t / 2} width={t} height={t} rx={t / 5} fill={C.paper} stroke={C.ground} strokeWidth={size(wide).ring} />;
+  return wide ? <rect x={x - 1.5} y={y - t / 2} width={3} height={t} fill="#ffe2b0" /> : <rect x={x - t / 2} y={y - 1.5} width={t} height={3} fill="#ffe2b0" />;
 }
 
 /** The bare line an evening runs along, from its start to `length`. */
 export function Track({ wide, x, y, length }: { wide: boolean; x: number; y: number; length: number }) {
-  const h = size(wide).line * 0.5;
+  const h = 1.5;
   return wide ? <rect x={x} y={y - h / 2} width={length} height={h} fill={C.track} /> : <rect x={x - h / 2} y={y} width={h} height={length} fill={C.track} />;
 }
 
@@ -253,11 +248,11 @@ export function Words({ wide, name, note, noteColor = C.mist, style }: { wide: b
   const x = wide ? -s.station : s.station + 14;
   return (
     <g style={style}>
-      <text x={x} y={wide ? -s.above : 8} fontSize={s.name} fontWeight={700} fill={C.paper}>
+      <text x={x} y={wide ? -s.above : 8} fontSize={s.name} fontWeight={300} fill={C.paper}>
         {name}
       </text>
       {note && (
-        <text x={x} y={wide ? s.below : 32} fontSize={s.note} fontWeight={500} fill={noteColor} className="tabular" style={{ transition: "fill 400ms ease" }}>
+        <text x={x} y={wide ? s.below : 32} fontSize={s.note} fontWeight={400} fill={noteColor} className="tabular" style={{ transition: "fill 400ms ease" }}>
           {note}
         </text>
       )}

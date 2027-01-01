@@ -11,7 +11,6 @@ const onboarding: Partial<Record<keyof typeof source, string>> = {
   "onboarding.skip": "건너뛰기",
   "onboarding.sample": "예시로 먼저 둘러보기",
   "onboarding.next": "다음",
-  "onboarding.whenHint": "이 시간 안에서만 계획해요. 나중에 요일마다 다르게 바꿀 수 있어요.",
 };
 
 export default onboarding;

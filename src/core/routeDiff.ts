@@ -77,7 +77,8 @@ export function diffRoutes(before: StudySession[], after: StudySession[], since:
   for (const [taskId, list] of prior) {
     const planned = list.reduce((a, s) => a + s.workMinutes, 0);
     const still = (now.get(taskId) ?? []).reduce((a, s) => a + s.workMinutes, 0);
-    const worked = (done.get(taskId) ?? []).reduce((a, s) => a + s.completedMinutes, 0);
+    // A station finished early did all its work, however few minutes it took.
+    const worked = (done.get(taskId) ?? []).reduce((a, s) => a + Math.max(s.creditedMinutes, s.completedMinutes), 0);
     // A task finished outright doesn't transfer anywhere.
     if ((done.get(taskId) ?? []).some((s) => s.status === "done" && s.completedMinutes >= s.workMinutes) && !now.has(taskId)) continue;
     const lost = planned - still - worked;

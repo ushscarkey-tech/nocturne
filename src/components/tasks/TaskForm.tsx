@@ -2,11 +2,12 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useSettledFocus } from "@/lib/hooks";
+import { lastDayBefore } from "@/core/ops";
 import { addDays, dayOfWeek, serviceDate } from "@/core/time";
 import type { Level, Line, Recurrence, Task } from "@/core/types";
 import type { TaskDraft } from "@/state/actions";
 import { Button } from "@/components/ui/Button";
-import { Field, InterestSlider, LevelPicker, MinutesInput, Toggle } from "@/components/ui/controls";
+import { Chip, Field, InterestSlider, LevelPicker, MinutesInput, Toggle } from "@/components/ui/controls";
 import { useI18n } from "@/i18n";
 
 export function draftFrom(task?: Task, defaults?: Partial<TaskDraft>): TaskDraft {
@@ -61,6 +62,10 @@ export function TaskForm({
   useSettledFocus(titleRef, !focusField);
   useSettledFocus(deadlineRef, focusField === "deadline");
   const today = serviceDate(new Date());
+  // Work for a dated goal is due before it, so that is the last day to offer.
+  const goalDay = (!d.recurrence && lines.find((l) => l.id === d.lineId)?.targetDate) || null;
+  const last = goalDay && lastDayBefore(goalDay, today);
+  const due = last && (!d.deadline || d.deadline > goalDay) ? last : d.deadline;
   const set = <K extends keyof TaskDraft>(k: K, v: TaskDraft[K]) => setD((prev) => ({ ...prev, [k]: v }));
 
   // The Friday chip only when it isn't already "Tomorrow" (Thursday) or "In a week" (Friday).
@@ -71,8 +76,8 @@ export function TaskForm({
     { label: t("common.tomorrow"), value: addDays(today, 1) },
     ...(fridayDistinct ? [{ label: fmt.weekdayOf(5), value: friday }] : []),
     { label: t("tasks.inAWeek"), value: addDays(today, 7) },
-    { label: t("common.someday"), value: null },
-  ];
+    last ? { label: fmt.shortDate(last), value: last } : { label: t("common.someday"), value: null },
+  ].filter((q, i, all) => !last || (q.value !== null && q.value <= last && all.findLastIndex((x) => x.value === q.value) === i));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -88,7 +93,7 @@ export function TaskForm({
       setError(t("tasks.sessionLengthError"));
       return;
     }
-    onSubmit({ ...d, title: d.title.trim() });
+    onSubmit({ ...d, deadline: due, title: d.title.trim() });
   }
 
   const recurrenceKind = d.recurrence?.freq ?? "none";
@@ -108,53 +113,38 @@ export function TaskForm({
       </Field>
 
       <div>
-        <p className="eyebrow">{d.recurrence ? t("tasks.repeatUntil") : t("tasks.deadline")}</p>
+        <p className="text-[0.9375rem] text-paper">{d.recurrence ? t("tasks.repeatUntil") : t("tasks.deadline")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {quickDates.map((q) => {
-            const active = d.deadline === q.value;
+            const active = due === q.value;
             return (
-              <button
-                key={q.label}
-                type="button"
-                onClick={() => set("deadline", q.value)}
-                aria-pressed={active}
-                className={`rounded-lg border px-3.5 py-1.5 text-[0.9375rem] transition-colors duration-150 ${
-                  active ? "border-transparent bg-paper font-medium text-night-950" : "border-transparent bg-night-700 text-paper-dim hover:text-paper"
-                }`}
-              >
+              <Chip key={q.label} active={active} onClick={() => set("deadline", q.value)}>
                 {q.label}
-              </button>
+              </Chip>
             );
           })}
         </div>
         <input
           type="date"
           className="field mt-2 tabular text-[0.9375rem]"
-          value={d.deadline ?? ""}
+          value={due ?? ""}
           min={today}
+          max={goalDay ?? undefined}
           onChange={(e) => set("deadline", e.target.value || null)}
           aria-label={t("tasks.deadline")}
           ref={deadlineRef}
         />
-        {d.deadline && <p className="mt-1 text-sm text-mist">{t("tasks.lastDay", { date: fmt.shortDate(d.deadline) })}</p>}
       </div>
 
       <div>
-        <p className="eyebrow">{d.recurrence ? t("tasks.eachTime") : t("tasks.estimatedTime")}</p>
+        <p className="text-[0.9375rem] text-paper">{d.recurrence ? t("tasks.eachTime") : t("tasks.estimatedTime")}</p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
           <MinutesInput label={t("tasks.estimatedTime")} value={d.estimatedMinutes} onChange={(v) => set("estimatedMinutes", v)} step={15} />
           <div className="flex gap-1.5">
             {[30, 60, 120, 180].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => set("estimatedMinutes", m)}
-                className={`rounded-lg min-h-10 px-3 text-sm transition-colors ${
-                  d.estimatedMinutes === m ? "bg-paper font-medium text-night-950" : "bg-night-700 text-paper-dim hover:text-paper"
-                }`}
-              >
+              <Chip key={m} active={d.estimatedMinutes === m} onClick={() => set("estimatedMinutes", m)}>
                 {fmt.duration(m)}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>
@@ -168,7 +158,7 @@ export function TaskForm({
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="flex w-full items-center justify-between py-3 text-[0.9375rem] text-mist hover:text-paper"
+          className="flex w-full items-center justify-between py-3 text-[0.9375rem] text-paper-dim hover:text-paper"
         >
           {t("tasks.moreOptions")}
           <span className={`transition-transform duration-150 ${showMore ? "rotate-45" : ""}`} aria-hidden>
@@ -189,16 +179,15 @@ export function TaskForm({
                 checked={d.splittable}
                 onChange={(v) => set("splittable", v)}
                 label={t("tasks.splitIntoSessions")}
-                description={t("tasks.splitDesc")}
               />
               {d.splittable && (
-                <div className="mt-3 grid grid-cols-2 gap-6">
+                <div className="mt-3 flex flex-wrap gap-x-8 gap-y-4">
                   <div>
-                    <p className="mb-2 text-sm text-mist">{t("tasks.shortestSession")}</p>
+                    <p className="mb-2 text-mist">{t("tasks.shortestSession")}</p>
                     <MinutesInput label={t("tasks.shortestSession")} value={d.minSessionMinutes} onChange={(v) => set("minSessionMinutes", Math.max(10, v))} step={5} min={10} max={120} />
                   </div>
                   <div>
-                    <p className="mb-2 text-sm text-mist">{t("tasks.longestSession")}</p>
+                    <p className="mb-2 text-mist">{t("tasks.longestSession")}</p>
                     <MinutesInput label={t("tasks.longestSession")} value={d.maxSessionMinutes} onChange={(v) => set("maxSessionMinutes", Math.max(15, v))} step={5} min={15} max={180} />
                   </div>
                 </div>
@@ -206,25 +195,20 @@ export function TaskForm({
             </div>
 
             <div>
-              <p className="eyebrow">{t("tasks.repeat")}</p>
-              <div className="mt-3 flex gap-2" role="radiogroup" aria-label={t("tasks.repeat")}>
+              <p className="text-[0.9375rem] text-paper">{t("tasks.repeat")}</p>
+              <div className="mt-3 flex gap-2" role="group" aria-label={t("tasks.repeat")}>
                 {(["none", "daily", "weekly"] as const).map((k) => (
-                  <button
+                  <Chip
                     key={k}
-                    type="button"
-                    role="radio"
-                    aria-checked={recurrenceKind === k}
+                    active={recurrenceKind === k}
                     onClick={() => {
                       const next: Recurrence | null =
                         k === "none" ? null : k === "daily" ? { freq: "daily" } : { freq: "weekly", days: weeklyDays.length ? weeklyDays : [dayOfWeek(today)] };
                       set("recurrence", next);
                     }}
-                    className={`rounded-lg border px-3.5 py-1.5 text-[0.9375rem] transition-colors ${
-                      recurrenceKind === k ? "border-transparent bg-paper font-medium text-night-950" : "border-transparent bg-night-700 text-paper-dim hover:text-paper"
-                    }`}
                   >
                     {k === "none" ? t("tasks.once") : k === "daily" ? t("tasks.daily") : t("tasks.weekly")}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {d.recurrence?.freq === "weekly" && (
@@ -233,20 +217,17 @@ export function TaskForm({
                     const on = weeklyDays.includes(i);
                     const label = fmt.weekdayOf(i);
                     return (
-                      <button
+                      <Chip
                         key={i}
-                        type="button"
-                        aria-pressed={on}
+                        active={on}
                         onClick={() => {
                           const days = on ? weeklyDays.filter((x) => x !== i) : [...weeklyDays, i].sort();
                           set("recurrence", { freq: "weekly", days: days.length ? days : [i] });
                         }}
-                        className={`h-9 flex-1 rounded-lg tabular text-sm transition-colors ${
-                          on ? "bg-paper font-medium text-night-950" : "bg-night-700 text-paper-dim hover:text-paper"
-                        }`}
+                        className="flex-1 !px-0"
                       >
                         {label.slice(0, 2)}
-                      </button>
+                      </Chip>
                     );
                   })}
                 </div>
@@ -290,7 +271,7 @@ export function TaskForm({
             {t("common.cancel")}
           </Button>
         )}
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" size="lg">
           {submitLabel}
         </Button>
       </div>

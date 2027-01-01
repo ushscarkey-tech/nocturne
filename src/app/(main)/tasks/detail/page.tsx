@@ -5,27 +5,22 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { scheduleFor } from "@/core/allocate";
 import { clock, serviceDate } from "@/core/time";
-import type { Level } from "@/core/types";
+import { ConfirmFinish } from "@/components/journey/ConfirmFinish";
+import { Back } from "@/components/rail/Back";
+import { Plate } from "@/components/rail/Plate";
+import { EstimateNote } from "@/components/tasks/EstimateNote";
+import { Steps } from "@/components/tasks/Steps";
+import { draftFrom, TaskForm } from "@/components/tasks/TaskForm";
 import { Button } from "@/components/ui/Button";
 import { MinutesInput } from "@/components/ui/controls";
-import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
-import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
-import { ConfirmFinish } from "@/components/journey/ConfirmFinish";
-import { EstimateNote } from "@/components/tasks/EstimateNote";
+import { useI18n } from "@/i18n";
 import { useNow } from "@/lib/hooks";
 import { lineColor } from "@/lib/lines";
 import { lineHref } from "@/lib/paths";
 import { useForecast } from "@/lib/use-planner";
-import {
-  completeTask,
-  deleteTask,
-  logProgress,
-  reopenTask,
-  updateTask,
-} from "@/state/actions";
+import { completeTask, deleteTask, logProgress, reopenTask, updateTask } from "@/state/actions";
 import { useData } from "@/state/store";
-import { useI18n } from "@/i18n";
 
 export default function TaskDetailPage() {
   return (
@@ -35,143 +30,81 @@ export default function TaskDetailPage() {
   );
 }
 
+/** One task, held close: when it is due, its steps, and when it runs. */
 function TaskDetail() {
   const { t, fmt } = useI18n();
   const params = useSearchParams();
-  const id = params.get("id") ?? "";
   const router = useRouter();
   const data = useData();
   const now = useNow(60_000);
   const forecast = useForecast(data, now);
   const editParam = params.get("edit");
-  const [editing, setEditing] = useState(
-    editParam === "deadline" || editParam === "estimate",
-  );
+  const [editing, setEditing] = useState(editParam === "deadline" || editParam === "estimate");
   const [logging, setLogging] = useState(false);
   const [logMinutes, setLogMinutes] = useState(30);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const task = data.tasks.find((t) => t.id === id);
+  const task = data.tasks.find((x) => x.id === params.get("id"));
   const today = serviceDate(now);
 
   if (!task) {
     return (
       <div>
-        <BackLink />
-        <p className="mt-10 text-mist">{t("tasks.noTaskFound")}</p>
+        <Back href="/tasks">{t("tasks.back")}</Back>
+        <p className="py-10 text-center text-mist">{t("tasks.noTaskFound")}</p>
       </div>
     );
   }
 
   const line = data.lines.find((l) => l.id === task.lineId);
-  const completed = task.recurrence
-    ? 0
-    : Math.max(0, task.estimatedMinutes - task.remainingMinutes);
-  const progress =
-    task.estimatedMinutes > 0 && !task.recurrence
-      ? completed / task.estimatedMinutes
-      : 0;
-  const schedule = scheduleFor(forecast, task.id);
-  const tonightStations = data.sessions
-    .filter(
-      (s) =>
-        s.taskId === task.id &&
-        s.date === today &&
-        (s.status === "planned" || s.status === "active"),
-    )
+  const color = lineColor(data.lines, task.lineId) ?? "#a39b8c";
+  const done = task.status === "done";
+  const completed = task.recurrence ? 0 : Math.max(0, task.estimatedMinutes - task.remainingMinutes);
+  const progress = task.estimatedMinutes > 0 && !task.recurrence ? completed / task.estimatedMinutes : 0;
+  const tonight = data.sessions
+    .filter((s) => s.taskId === task.id && s.date === today && (s.status === "planned" || s.status === "active"))
     .sort((a, b) => a.plannedStart.localeCompare(b.plannedStart));
+  const later = scheduleFor(forecast, task.id).filter((s) => s.date !== today);
   const history = data.sessions
-    .filter(
-      (s) =>
-        s.taskId === task.id && (s.status === "done" || s.status === "partial"),
-    )
+    .filter((s) => s.taskId === task.id && (s.status === "done" || s.status === "partial"))
     .sort((a, b) => b.plannedStart.localeCompare(a.plannedStart));
   const unscheduled = forecast.unscheduled[task.id] ?? 0;
-  const later = schedule.filter((s) => s.date !== today);
+  const runs = [
+    ...tonight.map((s) => ({ key: s.id, day: t("common.today"), at: clock(s.plannedStart), min: s.plannedMinutes })),
+    ...later.slice(0, 8).map((s) => ({ key: s.date, day: fmt.relativeDay(today, s.date), at: fmt.shortDate(s.date), min: s.minutes })),
+  ];
 
   return (
-    <div>
-      <BackLink />
-
-      {/* Wide screens: the task at left, its schedule and past journeys at right. */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-x-12">
-        <div className="lg:col-start-1 lg:row-start-1">
-          <header className="mt-8">
-            <h1 className="break-words font-display text-3xl leading-tight">
-              {task.title}
-            </h1>
-            {task.description && (
-              <p className="mt-3 max-w-lg text-[0.9375rem] leading-relaxed text-mist">
-                {task.description}
-              </p>
+    <div className="mx-auto max-w-[60rem]">
+      <Back href="/tasks">{t("tasks.back")}</Back>
+      <div className="items-start gap-16 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <article>
+          <header className="animate-[lit_900ms_var(--ease-glide)_both]">
+            {line && (
+              <Link href={lineHref(line.id)} className="mb-1.5 inline-flex min-h-8 items-center gap-2 text-[0.9375rem] text-mist hover:text-paper">
+                <span className="h-px w-5" style={{ background: color }} aria-hidden />
+                {line.title}
+              </Link>
             )}
-            {(line || task.status === "done" || task.status === "archived") && (
-              <p className="mt-2 text-[0.9375rem] text-paper-dim">
-                {task.status === "archived" ? (
-                  t("tasks.archivedStatus")
-                ) : task.status === "done" ? (
-                  t("tasks.completeStatus")
-                ) : (
-                  <Link href={lineHref(line!.id)} className="inline-flex items-center gap-2 hover:text-paper">
-                    <span className="h-1.5 w-5 rounded-full" style={{ background: lineColor(data.lines, line!.id)! }} aria-hidden />
-                    {line!.title}
-                  </Link>
-                )}
-              </p>
-            )}
+            <h1 className={`break-words font-display text-[2rem] leading-[1.2] lg:text-[2.5rem] ${done ? "text-mist line-through decoration-1" : ""}`}>{task.title}</h1>
+            {task.description && <p className="mt-3 whitespace-pre-line text-[1.0625rem] leading-relaxed text-paper-dim">{task.description}</p>}
           </header>
 
-          <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
-            <Stat
-              label={task.recurrence ? t("tasks.repeats") : t("tasks.deadline")}
-            >
-              {task.recurrence
-                ? task.recurrence.freq === "daily"
-                  ? t("tasks.daily")
-                  : t("tasks.weekly")
-                : task.deadline
-                  ? `${fmt.shortDate(task.deadline)}`
-                  : t("common.someday")}
-              {task.deadline && !task.recurrence && (
-                <span className="block text-sm text-mist">
-                  {fmt.relativeDay(today, task.deadline)}
-                </span>
-              )}
-            </Stat>
-            <Stat
-              label={
-                task.recurrence ? t("tasks.eachTime") : t("tasks.estimated")
-              }
-            >
-              {task.estimatedMinutes > 0 ? fmt.duration(task.estimatedMinutes) : t("common.none")}
-            </Stat>
-            {!task.recurrence && completed > 0 && (
-              <Stat label={t("tasks.completed")}>
-                {fmt.duration(completed)}
-              </Stat>
-            )}
-            {!task.recurrence && completed > 0 && (
-              <Stat label={t("tasks.remainingTime")} accent>
-                {fmt.duration(task.remainingMinutes)}
-              </Stat>
-            )}
+          <dl className="mt-7 grid grid-cols-3 gap-4">
+            <Cell label={task.recurrence ? t("tasks.repeats") : t("rail.due")}>
+              {task.recurrence ? t(task.recurrence.freq === "daily" ? "tasks.daily" : "tasks.weekly") : task.deadline ? fmt.relativeDay(today, task.deadline) : t("rail.someday")}
+            </Cell>
+            <Cell label={task.recurrence ? t("tasks.eachTime") : t("rail.total")}>{task.estimatedMinutes > 0 ? fmt.duration(task.estimatedMinutes) : "–"}</Cell>
+            {!task.recurrence && <Cell label={t("rail.left")}>{done ? "0" : task.estimatedMinutes > 0 ? fmt.duration(task.remainingMinutes) : "–"}</Cell>}
           </dl>
-          {progress > 0 && (
-            <div
-              className="mt-6 h-1.5 w-full rounded-full bg-night-700"
-              role="progressbar"
-              aria-valuenow={Math.round(progress * 100)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={t("tasks.progressLabel")}
-            >
-              <div
-                className="h-1.5 rounded-full bg-paper-dim transition-[width] duration-1000"
-                style={{ width: `${progress * 100}%` }}
-              />
+
+          {!task.recurrence && task.estimatedMinutes > 0 && (
+            <div className="relative mt-5 h-4" role="progressbar" aria-valuenow={Math.round((done ? 1 : progress) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t("tasks.progressLabel")}>
+              <span className="absolute inset-x-0 top-1/2 h-px bg-rule-soft" />
+              <span className="absolute left-0 top-1/2 h-px origin-left animate-[rule-in_1200ms_var(--ease-glide)_both]" style={{ width: `${(done ? 1 : progress) * 100}%`, background: color }} />
+              <span className="absolute top-1/2 h-[3px] w-6 -translate-y-1/2 rounded-full bg-[#ffe9c2] shadow-[0_0_14px_2px_rgb(255_206_136/0.55)]" style={{ left: `calc(${(done ? 1 : progress) * 100}% - ${(done ? 1 : progress) * 24}px)` }} aria-hidden />
             </div>
           )}
 
-          <div className="mt-8 space-y-4">
+          <div className="mt-6 space-y-5 empty:hidden">
             {task.status === "inbox" && (
               <Button variant="primary" onClick={() => setEditing(true)}>
                 {t("tasks.needsEstimate")}
@@ -181,148 +114,75 @@ function TaskDetail() {
             <EstimateNote taskId={task.id} />
           </div>
 
-          <section
-            className="mt-10 grid grid-cols-3 gap-6"
-            aria-label={t("tasks.howTaskFeel")}
-          >
-            <Scale
-              label={t("tasks.interest")}
-              value={task.interest}
-              caption={t(`common.interest.${task.interest}` as const)}
-            />
-            <Scale label={t("tasks.difficulty")} value={task.difficulty} />
-            <Scale label={t("tasks.importance")} value={task.importance} />
-          </section>
-        </div>
-
-        <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-8">
-          {task.status === "active" && (
-            <section
-              className="mt-12 lg:mt-0 lg:rounded-xl lg:bg-night-850 lg:p-6"
-              aria-labelledby="schedule-title"
-            >
-              <h2 id="schedule-title" className="text-lg font-bold">
-                {t("tasks.scheduled")}
-              </h2>
-              {unscheduled > 0 && (
-                <p className="mt-3 text-[0.9375rem] text-signal">
-                  {t("tasks.notFitDeadline", { min: unscheduled })}{" "}
-                  <Link
-                    href="/service"
-                    className="underline underline-offset-4"
-                  >
-                    {t("conflict.addStudyTime")}
-                  </Link>
-                </p>
-              )}
-              <ul className="mt-3 divide-y divide-rule-soft">
-                {tonightStations.map((s) => (
-                  <li
-                    key={s.id}
-                    className="flex items-center justify-between py-3 text-[0.9375rem]"
-                  >
-                    <span className="text-paper">
-                      {t("tasks.tonight", { at: clock(s.plannedStart) })}
-                    </span>
-                    <span className="tabular text-sm text-mist">
-                      {fmt.duration(s.plannedMinutes)}
-                    </span>
-                  </li>
-                ))}
-                {later.slice(0, 8).map((s) => (
-                  <li
-                    key={s.date}
-                    className="flex items-center justify-between py-3 text-[0.9375rem]"
-                  >
-                    <span className="text-paper-dim">
-                      {fmt.relativeDay(today, s.date)}
-                      <span className="ml-2 text-sm text-mist">
-                        {fmt.shortDate(s.date)}
-                      </span>
-                    </span>
-                    <span className="tabular text-sm text-mist">
-                      {fmt.duration(s.minutes)}
-                    </span>
-                  </li>
-                ))}
-                {tonightStations.length === 0 &&
-                  later.length === 0 &&
-                  unscheduled === 0 && (
-                    <li className="py-3 text-[0.9375rem] text-mist">
-                      {t("tasks.nothingScheduled")}
-                    </li>
-                  )}
-              </ul>
-            </section>
-          )}
-
-          {history.length > 0 && (
-            <section
-              className="mt-12 lg:mt-6 lg:rounded-xl lg:bg-night-850 lg:p-6"
-              aria-labelledby="history-title"
-            >
-              <h2 id="history-title" className="text-lg font-bold">
-                {t("tasks.journeys")}
-              </h2>
-              <ul className="mt-3 divide-y divide-rule-soft">
-                {history.slice(0, 8).map((s) => (
-                  <li
-                    key={s.id}
-                    className="flex items-center justify-between py-3 text-[0.9375rem]"
-                  >
-                    <span className="text-paper-dim">
-                      {fmt.shortDate(s.date)}{" "}
-                      <span className="ml-2 text-sm text-mist">
-                        {fmt.station(s.stationName)}
-                      </span>
-                    </span>
-                    <span className="tabular text-sm text-mist">
-                      {fmt.duration(s.completedMinutes)}
-                      {s.status === "partial" ? " · " + t("tasks.partial") : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </aside>
-
-        {task.status !== "archived" && (
-          <div className="mt-10 flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2 lg:self-start">
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {t("tasks.edit")}
-            </Button>
-            {task.status === "active" && !task.recurrence && (
-              <Button variant="secondary" onClick={() => setLogging(true)}>
-                {t("tasks.logProgress")}
-              </Button>
-            )}
-            {task.status !== "done" ? (
-              <Button variant="secondary" onClick={() => completeTask(task.id)}>
-                <Icon name="check" size={16} /> {t("tasks.markComplete")}
-              </Button>
-            ) : (
-              <Button variant="secondary" onClick={() => reopenTask(task.id)}>
-                {t("tasks.reopenButton")}
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              onClick={() => setConfirmDelete(true)}
-              className="ml-auto"
-            >
-              {t("common.delete")}
-            </Button>
+          <div className="mt-8">
+            <Steps task={task} color={color} />
           </div>
+
+          {task.status !== "archived" && (
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+              {done ? (
+                <Button variant="secondary" onClick={() => reopenTask(task.id)}>
+                  {t("tasks.reopenButton")}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    completeTask(task.id);
+                    router.push("/tasks");
+                  }}
+                >
+                  {task.recurrence ? t("rail.stopRepeat") : t("rail.done")}
+                </Button>
+              )}
+              {task.status === "active" && !task.recurrence && (
+                <Button variant="ghost" size="sm" className="!px-0" onClick={() => setLogging(true)}>
+                  {t("rail.log")}
+                </Button>
+              )}
+              <span className="flex-1" />
+              <Button variant="ghost" size="sm" className="!px-0" onClick={() => setEditing(true)}>
+                {t("tasks.edit")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="!px-0 !text-signal"
+                onClick={() => {
+                  router.push("/tasks");
+                  deleteTask(task.id);
+                }}
+              >
+                {t("common.delete")}
+              </Button>
+            </div>
+          )}
+        </article>
+
+        {(runs.length > 0 || unscheduled > 0 || history.length > 0) && (
+          <aside className="mt-12 space-y-10 lg:mt-0">
+            {(runs.length > 0 || unscheduled > 0) && (
+              <section>
+                <Plate>{t("rail.board")}</Plate>
+                {unscheduled > 0 && (
+                  <Link href="/service" className="flex min-h-12 items-center border-b border-rule-soft text-signal">
+                    {t("rail.short", { min: unscheduled })}
+                  </Link>
+                )}
+                <Times rows={runs} />
+              </section>
+            )}
+            {history.length > 0 && (
+              <section>
+                <Plate>{t("rail.rode")}</Plate>
+                <Times rows={history.slice(0, 8).map((s) => ({ key: s.id, day: fmt.shortDate(s.date), at: clock(s.actualStart ?? s.plannedStart), min: s.completedMinutes }))} />
+              </section>
+            )}
+          </aside>
         )}
       </div>
 
-      <Sheet
-        open={editing}
-        onClose={() => setEditing(false)}
-        title={t("tasks.editingTitle")}
-        note={task.title}
-      >
+      <Sheet open={editing} onClose={() => setEditing(false)} title={t("tasks.editingTitle")} note={task.title}>
         <TaskForm
           initial={draftFrom(task)}
           lines={data.lines}
@@ -335,127 +195,46 @@ function TaskDetail() {
           }}
         />
       </Sheet>
-
-      <Sheet
-        open={logging}
-        onClose={() => setLogging(false)}
-        title={t("tasks.logProgress")}
-        note={t("tasks.logWorkDone")}
-      >
-        <p className="text-[0.9375rem] text-mist">{t("tasks.logHelp")}</p>
-        <div className="mt-6 flex justify-center">
-          <MinutesInput
-            label={t("tasks.logLabel")}
-            value={logMinutes}
-            onChange={setLogMinutes}
-            step={5}
-            min={5}
-            max={task.remainingMinutes}
-          />
+      <Sheet open={logging} onClose={() => setLogging(false)} title={t("rail.log")} note={task.title}>
+        <div className="flex justify-center py-3">
+          <MinutesInput label={t("tasks.logLabel")} value={Math.min(logMinutes, Math.max(5, task.remainingMinutes))} onChange={setLogMinutes} step={5} min={5} max={Math.max(5, task.remainingMinutes)} />
         </div>
-        <div className="mt-8 flex justify-end gap-3">
-          <Button variant="ghost" onClick={() => setLogging(false)}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              logProgress(task.id, logMinutes);
-              setLogging(false);
-            }}
-          >
-            {t("tasks.logMinutes", { min: logMinutes })}
-          </Button>
-        </div>
-      </Sheet>
-
-      <Sheet
-        open={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        title={t("tasks.deleteQuestion")}
-        note={task.title}
-      >
-        <p className="text-[0.9375rem] leading-relaxed text-mist">
-          {t("tasks.deleteInfo")}
-        </p>
-        <div className="mt-8 flex justify-end gap-3">
-          <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-            {t("tasks.keepIt")}
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              router.push("/tasks");
-              deleteTask(task.id);
-            }}
-          >
-            {t("tasks.deleteTask")}
-          </Button>
-        </div>
+        <Button
+          variant="primary"
+          size="lg"
+          className="mt-6 w-full"
+          onClick={() => {
+            logProgress(task.id, Math.min(logMinutes, task.remainingMinutes));
+            setLogging(false);
+          }}
+        >
+          {t("tasks.logMinutes", { min: Math.min(logMinutes, task.remainingMinutes) })}
+        </Button>
       </Sheet>
     </div>
   );
 }
 
-function BackLink() {
-  const { t } = useI18n();
+function Times({ rows }: { rows: { key: string; day: string; at: string; min: number }[] }) {
+  const { fmt } = useI18n();
   return (
-    <Link
-      href="/tasks"
-      className="inline-flex items-center gap-1 text-[0.9375rem] text-mist transition-colors hover:text-paper"
-    >
-      <Icon name="back" size={16} /> {t("tasks.back")}
-    </Link>
+    <ul>
+      {rows.map((r) => (
+        <li key={r.key} className="grid min-h-12 grid-cols-[1fr_auto_4.75rem] items-center gap-3 border-b border-rule-soft">
+          <span className="truncate">{r.day}</span>
+          <span className="figure text-mist">{r.at}</span>
+          <span className="text-right text-paper-dim">{fmt.duration(r.min)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function Stat({
-  label,
-  children,
-  accent = false,
-}: {
-  label: string;
-  children: React.ReactNode;
-  accent?: boolean;
-}) {
+function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <dt className="eyebrow text-sm">{label}</dt>
-      <dd
-        className={`mt-1.5 tabular text-lg ${accent ? "font-bold text-paper" : "text-paper"}`}
-      >
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-function Scale({
-  label,
-  value,
-  caption,
-}: {
-  label: string;
-  value: Level;
-  caption?: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <div>
-      <p className="eyebrow text-sm">{label}</p>
-      <div
-        className="mt-2 flex gap-1"
-        aria-label={t("common.levelOf", { label, n: value })}
-        role="img"
-      >
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span
-            key={n}
-            className={`h-1 flex-1 rounded-full ${n <= value ? "bg-paper-dim" : "bg-night-700"}`}
-          />
-        ))}
-      </div>
-      {caption && <p className="mt-1.5 text-sm text-mist">{caption}</p>}
+    <div className="min-w-0">
+      <dt className="text-[0.875rem] text-mist">{label}</dt>
+      <dd className="mt-0.5 truncate text-[1.1875rem] font-light">{children}</dd>
     </div>
   );
 }

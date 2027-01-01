@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { PlatformScene } from "@/components/scene/PlatformScene";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Vestibule } from "@/components/shell/Vestibule";
 import { useI18n } from "@/i18n";
 import { MCP_URL, bootstrap, connectToken } from "@/state/session";
 
@@ -68,26 +67,18 @@ export default function ConnectPage() {
   const back = `/login/?next=${encodeURIComponent(`/connect/?req=${encodeURIComponent(typeof window === "undefined" ? "" : request())}`)}`;
 
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden">
-      <PlatformScene className="fixed inset-0 -z-10" stationName="NOCTURNE" fade={false} />
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(180deg,rgba(4,6,10,0.55)_0%,rgba(4,6,10,0.85)_45%,rgba(4,6,10,0.96)_100%)]" />
-      <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12">
-        <p className="animate-enter tabular text-sm text-paper-dim">NOCTURNE</p>
-        <h1 className="mt-5 animate-enter font-display text-[2rem] leading-tight" style={{ animationDelay: "120ms" }}>
-          {t("auth.connectTitle")}
-        </h1>
-
+    <Vestibule title={t("auth.connectTitle")}>
         {step.kind === "loading" || step.kind === "busy" ? (
           <p className="mt-6 animate-pulse text-[0.9375rem] text-mist">{t("auth.signing")}</p>
         ) : step.kind === "ask" ? (
-          <div className="mt-6 animate-enter" style={{ animationDelay: "240ms" }}>
+          <div className="mt-6 animate-[deal_700ms_var(--ease-glide)_200ms_both]">
             <p className="text-[0.9375rem] leading-relaxed text-mist">{t("auth.connectBody", { client: step.client, host: step.host })}</p>
             <ul className="mt-5 space-y-2 border-l border-lamp/40 pl-4 text-[0.9375rem] text-paper-dim">
               <li>{t("auth.connectCan1")}</li>
               <li>{t("auth.connectCan2")}</li>
               <li>{t("auth.connectCan3")}</li>
             </ul>
-            <p className="mt-5 text-sm leading-relaxed text-mist">{t("auth.connectNote")}</p>
+            <p className="mt-5 text-[0.9375rem] leading-relaxed text-mist">{t("auth.connectNote")}</p>
             <Button variant="primary" size="lg" className="mt-8 w-full" onClick={() => void decide(true)}>
               {t("auth.connectAllow")}
             </Button>
@@ -96,18 +87,17 @@ export default function ConnectPage() {
             </Button>
           </div>
         ) : step.kind === "signin" ? (
-          <div className="mt-6 animate-enter" style={{ animationDelay: "240ms" }}>
+          <div className="mt-6 animate-[deal_700ms_var(--ease-glide)_200ms_both]">
             <p className="text-[0.9375rem] leading-relaxed text-mist">{t("auth.connectSignIn")}</p>
-            <Link href={back} className="mt-8 flex min-h-14 w-full items-center justify-center rounded-lg bg-paper text-night-950">
+            <ButtonLink href={back} variant="primary" size="lg" className="mt-8 w-full">
               {t("auth.signIn")}
-            </Link>
+            </ButtonLink>
           </div>
         ) : (
           <p role="alert" className="mt-6 text-[0.9375rem] leading-relaxed text-signal">
             {t(step.key)}
           </p>
         )}
-      </main>
-    </div>
+    </Vestibule>
   );
 }

@@ -5,8 +5,6 @@ const errors = {
   "errors.reload": "Reload",
   "errors.backToTonight": "Back to tonight",
   "errors.code": "Error code {code}",
-  "errors.notFoundTitle": "Page not found",
-  "errors.notFoundBody": "The address may be wrong, or the page may have moved.",
 } as const;
 
 export default errors;

@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GoalForm } from "@/components/lines/GoalForm";
 import { QuickAddBody } from "@/components/quickadd/QuickAdd";
-import { Button } from "@/components/ui/Button";
+import { PassingLine } from "@/components/rail/StationHeader";
+import { Place } from "@/components/shell/MainFrame";
+import { Button, pressFeel } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/Icon";
 import type { Locale } from "@/core/types";
 import { LOCALES, rememberLocale, useI18n, type MessageKey } from "@/i18n";
@@ -18,6 +21,12 @@ const PRESETS: Preset[] = [
   { id: "evening", label: "onboarding.presetEvening", windows: [{ start: "19:00", end: "22:00" }] },
   { id: "late", label: "onboarding.presetLate", windows: [{ start: "21:00", end: "00:30" }] },
 ];
+
+/** A clock time on a line from 16:00 to 02:00, in percent. */
+const place = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  return (((h < 12 ? h + 24 : h) * 60 + m - 960) / 600) * 100;
+};
 
 /**
  * First run: when you can study, then what for. The second answer is planned
@@ -45,10 +54,12 @@ export default function WelcomePage() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:pt-10">
+    <>
+      <Place name="tasks" />
+      <main className="relative mx-auto min-h-dvh w-full max-w-xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:pt-10">
       <div className="flex h-11 items-center justify-between">
         {step === "when" ? (
-          <span className="text-lg font-extrabold tracking-tight">Nocturne</span>
+          <span className="font-sign text-[0.9375rem] font-light tracking-[0.34em] text-paper-dim">NOCTURNE</span>
         ) : (
           <button
             type="button"
@@ -66,7 +77,7 @@ export default function WelcomePage() {
             updateProfile({ locale: id });
           }}
           aria-label={t("onboarding.language")}
-          className="h-11 rounded-lg bg-transparent px-2 text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
+          className="h-11 bg-transparent px-2 text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
         >
           {LOCALES.map((l) => (
             <option key={l.id} value={l.id}>
@@ -78,10 +89,10 @@ export default function WelcomePage() {
 
       {step === "when" && (
         <section className="mt-10">
-          <h1 className="font-display text-[1.875rem] leading-tight">{t("onboarding.whenQ")}</h1>
-          <p className="mt-2 leading-relaxed text-paper-dim">{t("onboarding.whenHint")}</p>
-          <div className="mt-7 space-y-2" role="radiogroup" aria-label={t("onboarding.whenQ")}>
-            {PRESETS.map((p) => {
+          <h1 className="animate-[lit_900ms_var(--ease-glide)_both] font-display text-[2rem] leading-tight">{t("onboarding.whenQ")}</h1>
+          <PassingLine className="mt-5" />
+          <div role="radiogroup" aria-label={t("onboarding.whenQ")}>
+            {PRESETS.map((p, i) => {
               const on = preset === p.id;
               return (
                 <button
@@ -89,73 +100,75 @@ export default function WelcomePage() {
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  onClick={() => setPreset(p.id)}
-                  className={`flex min-h-16 w-full items-center gap-4 rounded-xl px-4 text-left transition-colors ${on ? "bg-night-700" : "bg-night-850 hover:bg-night-800"}`}
+                  onClick={() => {
+                    pressFeel("quiet");
+                    setPreset(p.id);
+                  }}
+                  className="block w-full animate-[deal_620ms_var(--ease-glide)_both] border-b border-rule-soft py-5 text-left"
+                  style={{ animationDelay: `${120 + i * 90}ms` }}
                 >
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-lamp" : "border-haze"}`} aria-hidden>
-                    {on && <span className="h-2.5 w-2.5 rounded-full bg-lamp" />}
+                  <span className="flex items-baseline justify-between gap-4">
+                    <span className={`text-[1.25rem] transition-colors ${on ? "text-paper" : "text-mist"}`}>{t(p.label)}</span>
+                    <span className={`figure text-[1.125rem] transition-colors ${on ? "text-paper" : "text-mist"}`}>{p.windows.map((w) => `${w.start}–${w.end}`).join("  ")}</span>
                   </span>
-                  <span className="flex-1 font-semibold">{t(p.label)}</span>
-                  <span className="text-right text-[0.9375rem] leading-snug tabular text-paper-dim">
+                  {/* four in the afternoon to two at night */}
+                  <span className="relative mt-4 block h-6" aria-hidden>
+                    <span className="absolute inset-x-0 top-1/2 h-px bg-rule-soft" />
                     {p.windows.map((w) => (
-                      <span key={w.start} className="block">
-                        {w.start}–{w.end}
-                      </span>
+                      <span
+                        key={w.start}
+                        className={`absolute inset-y-0 rounded-[5px] bg-[radial-gradient(70%_120%_at_50%_110%,#ffdf9f,#d99a4e_52%,#8a5a30)] transition-opacity duration-500 ${on ? "opacity-100 shadow-[0_0_18px_-2px_rgb(255_200_120/0.5)]" : "opacity-25"}`}
+                        style={{ left: `${place(w.start)}%`, width: `${place(w.end) - place(w.start)}%` }}
+                      />
                     ))}
                   </span>
                 </button>
               );
             })}
           </div>
-          <div className="mt-5 flex gap-2">
+          <div className="mt-6 flex gap-2">
             {[true, false].map((all) => (
-              <button
-                key={String(all)}
-                type="button"
-                aria-pressed={everyDay === all}
-                onClick={() => setEveryDay(all)}
-                className={`min-h-11 rounded-lg px-5 text-[0.9375rem] font-medium transition-colors ${everyDay === all ? "bg-paper text-night-950" : "bg-night-800 text-paper-dim hover:bg-night-700"}`}
-              >
+              <Chip key={String(all)} active={everyDay === all} onClick={() => setEveryDay(all)}>
                 {t(all ? "onboarding.everyDay" : "onboarding.weekdays")}
-              </button>
+              </Chip>
             ))}
           </div>
           <Button variant="primary" size="lg" className="mt-10 w-full" onClick={chooseTime}>
             {t("onboarding.next")}
           </Button>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            className="mt-2 w-full"
             onClick={async () => {
               await loadSampleData();
               finish();
             }}
-            className="mt-3 min-h-11 w-full text-[0.9375rem] text-mist hover:text-paper"
           >
             {t("onboarding.sample")}
-          </button>
+          </Button>
         </section>
       )}
 
       {step === "goal" && (
         <section className="mt-6">
-          <h1 className="font-display text-[1.875rem] leading-tight">{t("goal.start")}</h1>
-          <p className="mb-8 mt-2 leading-relaxed text-paper-dim">{t("goal.startNote")}</p>
+          <h1 className="mb-8 font-display text-[2rem] leading-tight">{t("goal.start")}</h1>
           <GoalForm onDone={finish} initial={draft} />
-          <button type="button" onClick={() => setStep("task")} className="mt-3 min-h-11 w-full text-[0.9375rem] text-mist hover:text-paper">
+          <Button variant="ghost" className="mt-3 w-full" onClick={() => setStep("task")}>
             {t("goal.skipGoal")}
-          </button>
+          </Button>
         </section>
       )}
 
       {step === "task" && (
         <section className="mt-6">
-          <h1 className="mb-6 font-display text-[1.875rem] leading-tight">{t("quickadd.placeholder")}</h1>
+          <h1 className="mb-6 font-display text-[2rem] leading-tight">{t("quickadd.placeholder")}</h1>
           <QuickAddBody initialText="" onDone={finish} askFeel={false} />
-          <button type="button" onClick={finish} className="mt-6 min-h-11 w-full text-[0.9375rem] text-mist hover:text-paper">
+          <Button variant="ghost" className="mt-3 w-full" onClick={finish}>
             {t("onboarding.skip")}
-          </button>
+          </Button>
         </section>
       )}
-    </main>
+      </main>
+    </>
   );
 }

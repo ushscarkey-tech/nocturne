@@ -1,22 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { routeOf, sessionsOn } from "@/core/sessions";
 import { clock, formatCountdown } from "@/core/time";
-import type { CarriageId, FocusLevel, Journey, NocturneData, StudySession } from "@/core/types";
-import { useI18n, type MessageKey } from "@/i18n";
+import type { FocusLevel, Journey, NocturneData } from "@/core/types";
+import { useI18n } from "@/i18n";
+import { Flap } from "@/components/rail/Flap";
+import { SignalHead } from "@/components/rail/Signal";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { FlipText } from "@/components/scene/FlipText";
-import { PlatformClock } from "@/components/scene/PlatformClock";
-import { RouteStrip } from "@/components/scene/RouteStrip";
 import { depart, extendStop, reassessFocus, resumeService } from "@/state/actions";
 import { ConfirmFinish } from "./ConfirmFinish";
 import { SoundControl } from "./SoundControl";
-import { useSignal } from "./SignalChange";
-
-export const LINE_COLOR: Record<CarriageId, string> = { rain: "#4c5f7a", quiet: "#4f6a5c", tunnel: "#8a5a2b", moon: "#b69a62" };
+import { useGlass } from "./useRide";
 
 function lastClosed(data: NocturneData, journey: Journey) {
   return sessionsOn(data.sessions, journey.date)
@@ -25,112 +22,32 @@ function lastClosed(data: NocturneData, journey: Journey) {
     .pop();
 }
 
-function nextStation(data: NocturneData, journey: Journey) {
-  return routeOf(data.sessions, journey.date).find((s) => s.status === "planned");
-}
+const nextStation = (data: NocturneData, journey: Journey) => routeOf(data.sessions, journey.date).find((s) => s.status === "planned");
 
-/** N01, N02…: the station's place on tonight's line. */
-export function stationCode(route: StudySession[], id: string | undefined): string {
-  const i = route.findIndex((s) => s.id === id);
-  return `N${String(Math.max(1, i + 1)).padStart(2, "0")}`;
-}
-
-function TopBar({ now, journey }: { now: Date; journey: Journey }) {
+/** Standing at a platform: its name is in the window, what to do lies on the table. */
+export function Halt({ journey, children, late = false }: { journey: Journey; children: ReactNode; late?: boolean }) {
   const { t } = useI18n();
   return (
-    <header className="flex h-11 items-center justify-between">
-      <span className="flex items-center gap-2">
-        <PlatformClock now={now} size={22} className="opacity-70" />
-        <time className="tabular text-sm st text-mist">{clock(now)}</time>
-      </span>
-      <div className="flex items-center gap-1">
+    <div className="pointer-events-none absolute inset-0">
+      <div className="pointer-events-auto absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex gap-2">
         <SoundControl carriage={journey.selectedCarriage} />
-        <Link href="/tonight" className="rounded-lg p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
+        <Link href="/tonight" aria-label={t("common.back")} className="grid size-11 place-items-center rounded-full border border-rule bg-black/35 text-paper transition-colors hover:border-lamp">
           <Icon name="close" size={18} />
         </Link>
       </div>
-    </header>
-  );
-}
-
-/** The lit name board on the platform. */
-export function StationSign({
-  code,
-  name,
-  note,
-  prev,
-  next,
-  color,
-}: {
-  code: string;
-  name: string;
-  note: string;
-  prev?: string;
-  next?: string;
-  color: string;
-}) {
-  const { t, fmt } = useI18n();
-  return (
-    <div
-      className="relative overflow-hidden rounded-lg bg-[linear-gradient(180deg,#f0e9d8,#ddd3bd)] px-5 pb-3 pt-3.5 text-[#1b2024] shadow-[0_0_40px_-6px_rgba(240,228,200,0.35),0_18px_40px_-18px_rgba(0,0,0,0.9)]"
-      aria-label={`${t("scene.stationSign")} ${code} ${fmt.station(name)}`}
-    >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_120%_at_50%_0%,rgba(255,255,255,0.35),transparent_60%)]" aria-hidden />
-      <div className="relative flex items-center justify-between">
-        <span className="rounded-lg border border-[#1b2024]/70 px-1.5 py-px tabular text-sm font-medium ">{code}</span>
-        <span className="tabular text-sm text-[#1b2024]/60">{note}</span>
-      </div>
-      <p className="relative mt-2 text-[clamp(1.6rem,8vw,2.1rem)] font-semibold leading-none ">{fmt.station(name)}</p>
-      <div className="relative mt-3 h-[3px] rounded-full" style={{ background: color }} />
-      <div className="relative mt-1.5 flex justify-between tabular text-[0.75rem] text-[#1b2024]/55">
-        <span>{prev ? `← ${fmt.station(prev)}` : ""}</span>
-        <span>{next ? `${fmt.station(next)} →` : ""}</span>
-      </div>
+      <section
+        className="lacquer pointer-events-auto absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] mx-auto w-[calc(100%-1.5rem)] max-w-[32rem] animate-[draw-up_800ms_var(--ease-glide)_both] rounded-[6px] px-6 pb-6 pt-5 lg:bottom-6"
+        style={late ? { animationDelay: "2700ms" } : undefined}
+      >
+        {children}
+      </section>
     </div>
   );
 }
 
-/** Dark departure board with amber figures. */
-function Board({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-3 rounded-lg border border-black/60 bg-[#0b0f13]/95 px-5 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-      {children}
-    </div>
-  );
-}
-
-function EnergyRow({ value, onChange }: { value: FocusLevel; onChange: (v: FocusLevel) => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="mt-4 flex items-center justify-between gap-3" role="radiogroup" aria-label={t("scene.energy")}>
-      <span className="tabular text-sm text-mist">{t("scene.energy")}</span>
-      <div className="flex gap-1.5">
-        {(["low", "steady", "sharp"] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="radio"
-            aria-checked={value === f}
-            onClick={() => onChange(f)}
-            className={`min-h-9 rounded-lg border px-3 text-sm transition-colors duration-150 ${
-              value === f ? "border-transparent bg-paper font-semibold text-night-950" : "border-transparent bg-white/10 text-paper-dim hover:text-paper"
-            }`}
-          >
-            {t(`common.${f}` as MessageKey)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * ARRIVED: the train has stopped at a station. The sign appears once it is
- * still; the next departure counts down on the board.
- */
+/** ARRIVED: what was just done, stamped; then how long until the doors close. */
 export function StationStop({ data, journey, now, arriving = false }: { data: NocturneData; journey: Journey; now: Date; arriving?: boolean }) {
   const { t, fmt } = useI18n();
-  const changing = useSignal((s) => s.changing);
   const route = routeOf(data.sessions, journey.date);
   const closed = lastClosed(data, journey);
   const task = closed ? data.tasks.find((x) => x.id === closed.taskId) : undefined;
@@ -138,90 +55,54 @@ export function StationStop({ data, journey, now, arriving = false }: { data: No
   const nextTask = next ? data.tasks.find((x) => x.id === next.taskId) : undefined;
   const left = journey.stopEndsAt ? (new Date(journey.stopEndsAt).getTime() - now.getTime()) / 1000 : 0;
   const overdue = left <= 0;
-  const idx = route.findIndex((s) => s.id === closed?.id);
-  const reveal = arriving ? { animationDelay: "2600ms" } : undefined;
+
+  const big = overdue ? t("rail.glass.wait") : t("rail.break");
+  const here = fmt.station(closed?.stationName ?? route[0]?.stationName ?? "NOCTURNE");
+  useEffect(() => useGlass.setState({ big, small: here, dim: 0 }), [big, here]);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <TopBar now={now} journey={journey} />
-      <div className="min-h-0 flex-1" />
-      <main className="mx-auto w-full max-w-md">
-        <div className="animate-scene-in" style={reveal}>
-          {closed ? (
-            <StationSign
-              code={stationCode(route, closed.id)}
-              name={closed.stationName}
-              note={`${t("scene.arrived")} · ${clock(closed.actualEnd ?? now)}`}
-              prev={idx > 0 ? route[idx - 1].stationName : undefined}
-              next={next?.stationName}
-              color={LINE_COLOR[journey.selectedCarriage]}
-            />
-          ) : (
-            <StationSign
-              code={`P${journey.platform}`}
-              name={route[0]?.stationName ?? "NOCTURNE"}
-              note={t("scene.platform", { n: journey.platform })}
-              next={next?.stationName}
-              color={LINE_COLOR[journey.selectedCarriage]}
-            />
-          )}
+    <Halt
+      journey={journey}
+      late={arriving}
+    >
+      {task && closed && (
+        <div className="flex items-center justify-between gap-4">
+          <p className="min-w-0 truncate text-[1.125rem]">{task.title}</p>
+          <span className="shrink-0 animate-[lit_700ms_var(--ease-glide)_both] text-[0.9375rem] text-lamp" style={{ animationDelay: arriving ? "3500ms" : "400ms" }}>
+            {task.status === "archived" ? t("scene.removed") : closed.status === "partial" ? t("scene.continuesLater") : t("scene.done")}
+          </span>
         </div>
-        <div className="animate-scene-in" style={arriving ? { animationDelay: "3300ms" } : { animationDelay: "250ms" }}>
-          <Board>
-            {task && closed ? (
-              <div className="flex items-baseline justify-between gap-4 border-b border-white/[0.06] pb-3">
-                <span className="min-w-0 truncate text-sm text-paper-dim">{task.title}</span>
-                <span className="shrink-0 tabular text-sm text-[#e8c88f]/90">
-                  {fmt.duration(closed.completedMinutes)} ·{" "}
-                  {task.status === "archived" ? t("scene.removed") : closed.status === "partial" ? t("scene.continuesLater") : t("scene.done")}
-                </span>
-              </div>
-            ) : (
-              <p className="border-b border-white/[0.06] pb-3 text-sm text-paper-dim">{t("journey.trainLeavesShortly")}</p>
-            )}
-            <div className="mt-3 flex items-end justify-between gap-4">
-              <div>
-                <p className="tabular text-sm text-mist">
-                  {(overdue ? t("journey.readyWhenYouAre") : t("scene.nextDepartureIn"))}
-                </p>
-                <p className="mt-1 tabular text-[2.5rem] font-medium leading-none text-[#e8c88f]" role="timer" aria-live="off">
-                  <FlipText text={overdue ? clock(now) : formatCountdown(left)} stagger={0} />
-                </p>
-              </div>
-              {next && nextTask && (
-                <p className="min-w-0 text-right text-sm leading-relaxed text-mist">
-                  <span className="station-label block tabular text-sm text-paper-dim/70">{fmt.station(next.stationName)}</span>
-                  <span className="block truncate text-paper-dim">{nextTask.title}</span>
-                  <span className="tabular">{fmt.duration(next.plannedMinutes)}</span>
-                </p>
-              )}
-            </div>
-            <RouteStrip route={route} changing={changing} label={t("journey.routeProgress")} className="mt-4" />
-            {task && (
-              <div className="mt-4">
-                <ConfirmFinish tasks={[task]} compact />
-              </div>
-            )}
-            <EnergyRow value={journey.focus} onChange={(v) => reassessFocus(v)} />
-          </Board>
+      )}
+      {task && (
+        <div className="mt-3 empty:hidden">
+          <ConfirmFinish tasks={[task]} compact />
         </div>
-      </main>
-      <div className="mx-auto mt-4 flex w-full max-w-md gap-3 animate-scene-in" style={arriving ? { animationDelay: "3800ms" } : { animationDelay: "500ms" }}>
+      )}
+      <div className="my-4 h-px bg-rule-soft" aria-hidden />
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-[0.9375rem] text-mist">{t("rail.next", { name: nextTask?.title ?? "" })}</p>
+          <p className="mt-1 text-[2.5rem] leading-none" role="timer" aria-live="off">
+            <Flap text={overdue ? clock(now) : formatCountdown(left)} />
+          </p>
+        </div>
+        <SignalHead value={journey.focus} onChange={(v) => reassessFocus(v)} label={t("rail.condition")} size="sm" />
+      </div>
+      <div className="mt-4 flex gap-3">
         <Button variant="primary" size="lg" className="flex-1" onClick={() => depart()}>
-          {overdue ? t("scene.depart") : closed ? t("scene.departEarly") : t("journey.departNow")}
+          {t("rail.depart")}
         </Button>
-        <Button variant="secondary" size="lg" className="bg-night-950/70" onClick={() => extendStop(5)}>
-          {t("scene.stayMore", { min: 5 })}
+        <Button variant="secondary" size="lg" className="!px-5" onClick={() => extendStop(5)}>
+          +{fmt.duration(5)}
         </Button>
       </div>
-    </div>
+    </Halt>
   );
 }
 
-/** Between Service windows: the train waits at the platform for the next departure. */
+/** Between study times: the train waits at the platform for the next departure. */
 export function ServicePaused({ data, journey, now }: { data: NocturneData; journey: Journey; now: Date }) {
-  const { t, fmt } = useI18n();
-  const route = routeOf(data.sessions, journey.date);
+  const { t } = useI18n();
   const next = nextStation(data, journey);
   const nextTask = next ? data.tasks.find((x) => x.id === next.taskId) : undefined;
   const [focus, setFocus] = useState<FocusLevel>(journey.focus);
@@ -229,46 +110,25 @@ export function ServicePaused({ data, journey, now }: { data: NocturneData; jour
   const left = departure ? (departure.getTime() - now.getTime()) / 1000 : 0;
   const closed = lastClosed(data, journey);
 
+  const big = departure ? clock(departure) : t("rail.glass.wait");
+  useEffect(() => useGlass.setState({ big, small: nextTask?.title ?? "", dim: 0 }), [big, nextTask?.title]);
+
   return (
-    <div className="flex h-dvh flex-col overflow-hidden px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <TopBar now={now} journey={journey} />
-      <div className="min-h-0 flex-1" />
-      <main className="mx-auto w-full max-w-md animate-scene-in">
-        <StationSign
-          code={closed ? stationCode(route, closed.id) : `P${journey.platform}`}
-          name={closed?.stationName ?? route[0]?.stationName ?? "NOCTURNE"}
-          note={t("scene.servicePaused")}
-          next={next?.stationName}
-          color={LINE_COLOR[journey.selectedCarriage]}
-        />
-        <Board>
-          <p className="text-sm text-paper-dim">{closed ? t("journey.restUntilNextDeparture") : t("journey.serviceBegins")}</p>
-          {departure && (
-            <div className="mt-3 flex items-end justify-between gap-4">
-              <div>
-                <p className="tabular text-sm text-mist">{t("scene.nextDepartureIn")}</p>
-                <p className="mt-1 tabular text-[2.5rem] font-medium leading-none text-[#e8c88f]">
-                  <FlipText text={clock(departure)} />
-                </p>
-                {left > 0 && <p className="mt-1 tabular text-sm text-mist">−{formatCountdown(left)}</p>}
-              </div>
-              {next && nextTask && (
-                <p className="min-w-0 text-right text-sm leading-relaxed text-mist">
-                  <span className="station-label block tabular text-sm text-paper-dim/70">{fmt.station(next.stationName)}</span>
-                  <span className="block truncate text-paper-dim">{nextTask.title}</span>
-                  <span className="tabular">{fmt.duration(next.plannedMinutes)}</span>
-                </p>
-              )}
-            </div>
-          )}
-          <EnergyRow value={focus} onChange={setFocus} />
-        </Board>
-      </main>
-      <div className="mx-auto mt-4 w-full max-w-md">
-        <Button variant="primary" size="lg" className="w-full" onClick={() => resumeService(focus)} disabled={!next}>
-          {closed ? t("journey.continueJourney") : t("journey.departNow")}
-        </Button>
+    <Halt
+      journey={journey}
+    >
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-[0.9375rem] text-mist">{t("rail.next", { name: nextTask?.title ?? "" })}</p>
+          <p className="mt-1 text-[2.5rem] leading-none">
+            <Flap text={left > 0 ? formatCountdown(left) : clock(now)} />
+          </p>
+        </div>
+        <SignalHead value={focus} onChange={setFocus} label={t("rail.condition")} size="sm" />
       </div>
-    </div>
+      <Button variant="primary" size="lg" className="mt-4 w-full" onClick={() => resumeService(focus)} disabled={!next}>
+        {closed ? t("rail.goOn") : t("rail.depart")}
+      </Button>
+    </Halt>
   );
 }

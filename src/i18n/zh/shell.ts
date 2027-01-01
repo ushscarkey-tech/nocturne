@@ -5,7 +5,6 @@ const shell: Partial<Record<keyof typeof source, string>> = {
   "shell.tasks": "任务",
   "shell.lines": "目标",
   "shell.archive": "记录",
-  "shell.settings": "设置",
   "shell.signalLost": "加载失败",
   "shell.preparingRoute": "正在加载今晚的计划",
   "shell.notSaved": "保存失败：{error}。",

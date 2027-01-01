@@ -1,12 +1,9 @@
 import type source from "../en/route";
 
 const route: Partial<Record<keyof typeof source, string>> = {
-  "route.boardTrain": "乗車する",
   "route.completeRecord": "もう終わった駅です。",
-  "route.completed": "完了",
   "route.continuedLater": "残りはまた今度",
   "route.doNext": "次にやる",
-  "route.dragToReorder": "ドラッグで順番を変えられます。固定した駅は動きません。",
   "route.extendBy": "{n}分長くする",
   "route.howAreYouTonight": "今の調子はどうですか？",
   "route.length": "長さ",
@@ -15,9 +12,7 @@ const route: Partial<Record<keyof typeof source, string>> = {
   "route.moveAndLock": "この時刻に固定",
   "route.moveToTime": "時刻を指定する",
   "route.noStations": "今日は駅がありません。",
-  "route.now": "今",
   "route.openTask": "タスクを見る",
-  "route.optimizeHelp": "まだ始めていない駅だけを組み直します。",
   "route.optimizeRoute": "今の調子に合わせて組み直す",
   "route.options": "「{task}」のオプション",
   "route.removedTask": "削除したタスク",

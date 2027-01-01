@@ -2,7 +2,6 @@ import type source from "../en/service";
 
 const service: Partial<Record<keyof typeof source, string>> = {
   "service.title": "学习时间",
-  "service.weekSummary": "只在这些时间里安排计划。",
   "service.nextSevenDays": "接下来7天共{min}",
   "service.everyWeek": "每周",
   "service.addWindow": "添加时间",
@@ -10,7 +9,6 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.windowLabel": "{day} {start}至{end}{paused}",
   "service.addWindowOnDay": "在{day}添加时间",
   "service.oneOffChanges": "特定日期",
-  "service.oneOffDescription": "考试周之类的日子，可以单独多学或休息。",
   "service.extra": "加时",
   "service.extraTime": "某天多学一会儿",
   "service.blockTime": "某天休息",
@@ -20,9 +18,7 @@ const service: Partial<Record<keyof typeof source, string>> = {
   "service.day": "星期",
   "service.days": "星期",
   "service.daysLabel": "星期",
-  "service.lateNightsNote": "过了零点，到凌晨4:00之前仍算同一天。",
   "service.running": "启用",
-  "service.pauseDescription": "可以暂时关闭，不用删除。",
   "service.paused": "，已关闭",
   "service.date": "日期",
   "service.from": "开始",

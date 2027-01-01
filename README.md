@@ -96,7 +96,7 @@ src/data/        Repository interface: local storage, Firebase (Firestore) and S
 src/state/       Zustand store (persists entity diffs), user actions, auth/bootstrap
 src/i18n/        English source strings + Korean, Japanese, Chinese (missing keys fall back to English)
 src/audio/       Procedural Web Audio ambience (no audio files) with crossfading presets
-src/components/  UI: route line and editor, journey scenes, the 3D platform (three.js), tickets, forms
+src/components/  UI: route line and editor, the train window (WebGL), journey screens, tickets, forms
 src/app/         Next.js App Router pages
 supabase/        SQL migrations
 ```

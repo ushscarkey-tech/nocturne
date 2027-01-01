@@ -5,7 +5,6 @@ import { at, Bar, C, shown, size, SlideFrame, Station, Stretch, Terminal, Track,
 
 interface Copy {
   title: string;
-  body: string;
   subjects: [string, string, string, string];
   over: string;
   end: string;
@@ -14,8 +13,7 @@ interface Copy {
 
 const COPY: Record<Locale, Copy> = {
   ko: {
-    title: "한 과목만 길어져도 \n저녁 계획이 어긋나요",
-    body: "수학이 70분 더 걸리면 뒤 과목이 모두 밀리고, 마지막 과목은 할 시간이 없어져요.",
+    title: "수학이 70분 길어지면 \n과학은 할 시간이 없다",
     subjects: ["수학", "영어", "국어", "과학"],
     over: "70분 더",
     end: "공부 끝",
@@ -23,7 +21,6 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     title: "One long subject \nupsets the evening",
-    body: "Math takes 70 minutes longer, everything after it moves back, and there is no time left for the last one.",
     subjects: ["Math", "English", "History", "Science"],
     over: "70 min over",
     end: "End",
@@ -31,7 +28,6 @@ const COPY: Record<Locale, Copy> = {
   },
   ja: {
     title: "1科目が長引くだけで、\n夜の計画は崩れます",
-    body: "数学が70分延びると後ろの科目が全部ずれて、最後の科目をやる時間がなくなります。",
     subjects: ["数学", "英語", "国語", "理科"],
     over: "70分オーバー",
     end: "終了",
@@ -39,7 +35,6 @@ const COPY: Record<Locale, Copy> = {
   },
   zh: {
     title: "一门课拖长，\n整晚的计划就乱了",
-    body: "数学多花70分钟，后面的科目全都顺延，最后一科就没有时间学了。",
     subjects: ["数学", "英语", "语文", "科学"],
     over: "多花70分钟",
     end: "学习结束",
@@ -51,7 +46,7 @@ const COPY: Record<Locale, Copy> = {
 export default function Slip({ active }: SlideProps) {
   const c = useCopy(COPY);
   return (
-    <SlideFrame active={active} title={c.title} body={c.body} holds={[1700, 1900, 7000]} wideH={370}>
+    <SlideFrame active={active} title={c.title} holds={[1700, 1900, 7000]} wideH={370}>
       {(scene) => <Evening {...scene} c={c} />}
     </SlideFrame>
   );
@@ -79,7 +74,7 @@ function Evening({ step, wide, h, c }: Scene & { c: Copy }) {
         <g transform={wide ? "translate(-8 0)" : "translate(0 -8)"}>
           <Bar wide={wide} length={70 * px + 8} color={C.math} style={{ transform: late ? "none" : wide ? "scaleX(0)" : "scaleY(0)", transition: "transform 1700ms linear" }} />
         </g>
-        <text x={wide ? 14 : s.station + 14} y={wide ? -s.above : 35 * px + 8} fontSize={wide ? 28 : 19} fontWeight={700} fill={C.math} style={shown(late, 1250)}>
+        <text x={wide ? 14 : s.station + 14} y={wide ? -s.above : 35 * px + 8} fontSize={wide ? 28 : 19} fontWeight={400} fill={C.math} style={shown(late, 1250)}>
           {c.over}
         </text>
       </g>
@@ -88,11 +83,11 @@ function Evening({ step, wide, h, c }: Scene & { c: Copy }) {
       </g>
       <g style={at(ex, ey, 0)}>
         {wide ? (
-          <text textAnchor="middle" y={-s.above} fontSize={s.note} fontWeight={600} fill={C.dim}>
+          <text textAnchor="middle" y={-s.above} fontSize={s.note} fontWeight={400} fill={C.dim}>
             {c.end}
           </text>
         ) : (
-          <text x={s.station + 14} y={6} fontSize={s.note} fontWeight={600} fill={C.dim} className="tabular" style={shown(late, 900)}>
+          <text x={s.station + 14} y={6} fontSize={s.note} fontWeight={400} fill={C.dim} className="tabular" style={shown(late, 900)}>
             {c.end}
           </text>
         )}

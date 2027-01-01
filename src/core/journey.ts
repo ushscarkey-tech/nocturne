@@ -10,7 +10,7 @@ import { newId } from "./ids";
 import { schedulingProfile } from "./learning";
 import { planToday, type PlanTodayOptions } from "./planner";
 import { availabilityForDate, breakAfter, stopsOf } from "./availability";
-import { activeSession, elapsedSeconds, routeOf, sessionsOn, upcomingOn } from "./sessions";
+import { activeSession, creditedOn, elapsedSeconds, remainingSeconds, routeOf, sessionsOn, spanOf, upcomingOn } from "./sessions";
 import { boardingDetails } from "./stations";
 import { serviceDate, serviceMinutes } from "./time";
 import type {
@@ -37,6 +37,10 @@ export const CARRIAGE_AMBIENCE: Record<CarriageId, AmbienceId> = {
 /** Minimum Station Stop, so arrival never feels like a hard cut. */
 export const MIN_STOP_MINUTES = 3;
 export const LOW_FOCUS_STOP_MINUTES = 10;
+/** A station this long past its departure is not about to leave: the route is timed again from now. */
+export const STALE_MINUTES = 10;
+/** A station that ran for less than this never really started. */
+const MIN_RIDE_SECONDS = 60;
 
 export interface EngineResult {
   data: NocturneData;
@@ -67,11 +71,11 @@ function withChange(j: Journey, change: RouteChange | null): Journey {
   return { ...j, routeChanges: j.routeChanges + 1, changeLog: [...j.changeLog, change] };
 }
 
-function replan(
+function replanToday(
   data: NocturneData,
   opts: Omit<PlanTodayOptions, "focus"> & { focus?: FocusLevel },
   focusFallback: FocusLevel,
-): { data: NocturneData; change: RouteChange | null } {
+): { data: NocturneData; change: RouteChange | null; deferred: { taskId: string; minutes: number }[] } {
   // A focus given here was just reported; otherwise fatigue counts from the last report.
   const lastMark = journeyFor(data, serviceDate(opts.now))?.focusLog.at(-1)?.at;
   const focusSince = opts.focusSince ?? (opts.focus ? opts.now : lastMark ? new Date(lastMark) : undefined);
@@ -86,7 +90,7 @@ function replan(
     },
     { ...opts, focus: opts.focus ?? focusFallback, focusSince },
   );
-  return { data: { ...data, sessions: result.sessions }, change: result.change };
+  return { data: { ...data, sessions: result.sessions }, change: result.change, deferred: result.deferred };
 }
 
 /**
@@ -129,6 +133,11 @@ function routeTotals(sessions: StudySession[], date: string) {
     departure: route[0]?.plannedStart ?? null,
     arrival: route.length ? route[route.length - 1].plannedEnd : null,
   };
+}
+
+/** A station that was left again at once: back on the route as if it had not been opened. */
+function unstarted(s: StudySession): StudySession {
+  return { ...s, status: "planned", actualStart: null, resumedAt: null, elapsedSeconds: 0, focusBefore: null };
 }
 
 /** Create (or return) tonight's journey record in the boarding phase. */
@@ -208,31 +217,36 @@ export function board(
   const ensured = ensureJourney(data, now, args.carriage);
   let next = ensured.data;
   let journey = ensured.journey;
+  // The route may have been timed again while it waited: lateness counts from the first departure.
   const firstPlanned = upcomingOn(next.sessions, date)[0];
-  const late = firstPlanned ? (now.getTime() - new Date(firstPlanned.plannedStart).getTime()) / 60_000 >= 10 : false;
+  const due = (!journey.startedAt && journey.plannedDeparture) || firstPlanned?.plannedStart;
+  const late = due ? now.getTime() - new Date(due).getTime() >= 10 * 60_000 : false;
+  const before = routeTotals(next.sessions, date);
   const reason: ReplanReason = late ? "late-start" : "boarding";
 
   // A steady traveller keeps the route as planned (and any manual edits);
   // a Low or Sharp signal re-sorts the stations that have not started.
   const hasRoute = upcomingOn(next.sessions, date).length > 0;
   const mode = hasRoute && args.focus === "steady" ? "retime" : "reoptimize";
-  const planned = replan(next, { now, mode, reason, focus: args.focus, scope: hasRoute ? "tonight" : "all" }, args.focus);
+  const planned = replanToday(next, { now, mode, reason, focus: args.focus, scope: hasRoute ? "tonight" : "all" }, args.focus);
   next = planned.data;
   const first = upcomingOn(next.sessions, date)[0];
   const change = planned.change;
+  // Nothing fits any more tonight: there is no train to board.
+  if (!first) return { data: { ...data, sessions: next.sessions }, change };
   // Inside Service Time the train leaves at once. Before it opens, the
   // traveller waits on the platform until departure (or leaves early).
-  const departNow = !!first && (!!windowAt(next, now) || new Date(first.plannedStart).getTime() - now.getTime() <= 60_000);
-  if (first && departNow) {
+  const departNow = !!windowAt(next, now) || new Date(first.plannedStart).getTime() - now.getTime() <= 60_000;
+  if (departNow) {
     next = { ...next, sessions: startStation(next, first, now, args.focus) };
-    next = replan(next, { now, mode: "retime", reason: "depart" }, args.focus).data;
+    next = replanToday(next, { now, mode: "retime", reason: "depart" }, args.focus).data;
   }
-  const wait = first && !departNow ? (new Date(first.plannedStart).getTime() - now.getTime()) / 60_000 : 0;
+  const wait = !departNow ? (new Date(first.plannedStart).getTime() - now.getTime()) / 60_000 : 0;
 
   const totals = routeTotals(next.sessions, date);
   journey = {
     ...journey,
-    phase: !first ? "final" : departNow ? "cabin" : wait > 30 ? "paused" : "stop",
+    phase: departNow ? "cabin" : wait > 30 ? "paused" : "stop",
     selectedCarriage: args.carriage,
     selectedAmbience: CARRIAGE_AMBIENCE[args.carriage],
     focus: args.focus,
@@ -242,11 +256,18 @@ export function board(
     plannedMinutes: journey.startedAt ? journey.plannedMinutes : totals.planned,
     stationsPlanned: journey.startedAt ? journey.stationsPlanned : totals.stations,
     plannedDeparture: journey.startedAt ? journey.plannedDeparture : (journey.plannedDeparture ?? totals.departure),
-    plannedArrival: journey.startedAt ? journey.plannedArrival : (journey.plannedArrival ?? totals.arrival),
-    stopEndsAt: first && !departNow ? first.plannedStart : null,
+    plannedArrival: journey.startedAt ? journey.plannedArrival : (journey.plannedArrival ?? onTimeArrival(before, journey.plannedDeparture)),
+    stopEndsAt: !departNow ? first.plannedStart : null,
   };
   journey = withChange(journey, change);
   return { data: replaceJourney(next, journey), change };
+}
+
+/** When the route would have arrived had it left at `departure` instead of being timed again. */
+function onTimeArrival(route: { departure: string | null; arrival: string | null }, departure: string | null): string | null {
+  if (!route.arrival || !route.departure || !departure) return route.arrival;
+  const late = Math.max(0, new Date(route.departure).getTime() - new Date(departure).getTime());
+  return iso(new Date(new Date(route.arrival).getTime() - late));
 }
 
 /** Where the traveller goes after a station closes. */
@@ -257,7 +278,8 @@ function afterStation(data: NocturneData, journey: Journey, now: Date, stopMinut
   const gap = (new Date(next.plannedStart).getTime() - now.getTime()) / 60_000;
   // A long gap means the next Service window has not opened yet.
   if (gap > 30) return { ...journey, phase: "paused", stopEndsAt: next.plannedStart };
-  const minutes = Math.max(stopMinutes ?? 0, MIN_STOP_MINUTES, Math.round(gap));
+  // A pinned station keeps its time, so a longer stop gives way to it.
+  const minutes = Math.max(next.locked ? 0 : (stopMinutes ?? 0), MIN_STOP_MINUTES, Math.round(gap));
   return { ...journey, phase: "stop", stopEndsAt: iso(new Date(now.getTime() + minutes * 60_000)) };
 }
 
@@ -272,17 +294,24 @@ function closeActive(
   const rawSec = elapsedSeconds(active, now);
   const focusedSec = kind === "complete" ? Math.min(rawSec, active.plannedMinutes * 60) : rawSec;
   const focused = Math.round(focusedSec / 60);
+  const owner = data.tasks.find((t) => t.id === active.taskId);
+  // Never more than the task still needs (progress may have been logged meanwhile).
+  const cap = owner && !owner.recurrence ? owner.remainingMinutes : Infinity;
   let credited: number;
   switch (kind) {
     case "complete":
     case "early":
-      credited = active.workMinutes;
+      credited = Math.min(cap, active.workMinutes);
       break;
     case "early-all":
-      credited = data.tasks.find((t) => t.id === active.taskId)?.remainingMinutes ?? active.workMinutes;
+      credited = !owner
+        ? active.workMinutes
+        : owner.recurrence
+          ? Math.max(active.workMinutes, owner.estimatedMinutes - creditedOn(data.sessions, owner.id, active.date))
+          : owner.remainingMinutes;
       break;
     case "partial":
-      credited = Math.round((active.workMinutes * focusedSec) / Math.max(60, active.plannedMinutes * 60));
+      credited = Math.min(cap, active.workMinutes, Math.round((active.workMinutes * focusedSec) / Math.max(60, active.plannedMinutes * 60)));
       break;
   }
   const closed: StudySession = {
@@ -299,9 +328,8 @@ function closeActive(
   };
   const tasks = creditTask(data.tasks, active.taskId, credited, now, kind === "early-all");
   let sessions = replaceSession(data.sessions, closed);
-  // A task finished outright leaves the rest of tonight's line.
-  const task = tasks.find((t) => t.id === active.taskId);
-  if (task?.status === "done") sessions = sessions.filter((s) => !(s.taskId === task.id && s.status === "planned" && !s.locked));
+  // A task finished outright (for good, or for tonight when it repeats) leaves the rest of the line.
+  if (kind === "early-all") sessions = sessions.filter((s) => !(s.taskId === active.taskId && s.status === "planned" && s.date >= active.date));
   const journey = journeyFor(data, active.date);
   let next: NocturneData = { ...data, tasks, sessions };
   if (journey) {
@@ -333,7 +361,8 @@ export function arrive(data: NocturneData, now: Date): EngineResult {
 
 /**
  * Close anything left open on earlier days (the app was closed mid-journey):
- * running stations are banked as partial, journeys move to Final Station.
+ * running stations are banked as partial, journeys move to Final Station and
+ * every night that was ridden gets its ticket, however it ended.
  */
 export function settleStale(data: NocturneData, now: Date): NocturneData {
   const today = serviceDate(now);
@@ -342,7 +371,13 @@ export function settleStale(data: NocturneData, now: Date): NocturneData {
   for (const s of stale) {
     const end = new Date(Math.min(now.getTime(), new Date(s.plannedEnd).getTime()));
     const focusedSec = Math.min(elapsedSeconds(s, end), s.plannedMinutes * 60);
-    const credited = Math.round((s.workMinutes * focusedSec) / Math.max(60, s.plannedMinutes * 60));
+    if (focusedSec < MIN_RIDE_SECONDS) {
+      next = { ...next, sessions: replaceSession(next.sessions, unstarted(s)) };
+      continue;
+    }
+    const owner = next.tasks.find((t) => t.id === s.taskId);
+    const ridden = Math.round((s.workMinutes * focusedSec) / Math.max(60, s.plannedMinutes * 60));
+    const credited = owner && !owner.recurrence ? Math.min(owner.remainingMinutes, ridden) : ridden;
     next = {
       ...next,
       tasks: creditTask(next.tasks, s.taskId, credited, now),
@@ -354,11 +389,13 @@ export function settleStale(data: NocturneData, now: Date): NocturneData {
         elapsedSeconds: Math.round(focusedSec),
         resumedAt: null,
         actualEnd: iso(end),
+        endedBy: credited >= s.workMinutes ? "complete" : "ended",
       }),
     };
   }
   const openJourneys = next.journeys.filter((j) => j.date < today && j.phase !== "final" && j.startedAt);
   for (const j of openJourneys) {
+    next = { ...next, sessions: leaveBehind(next.sessions, j.date) };
     const day = sessionsOn(next.sessions, j.date).filter((s) => s.status === "done" || s.status === "partial");
     next = replaceJourney(next, {
       ...j,
@@ -369,7 +406,85 @@ export function settleStale(data: NocturneData, now: Date): NocturneData {
       completedAt: j.completedAt ?? day[day.length - 1]?.actualEnd ?? j.startedAt,
     });
   }
+  const printed = new Set(next.tickets.map((t) => t.journeyId));
+  for (const j of next.journeys) {
+    if (j.date < today && j.startedAt && j.phase === "final" && j.focusedMinutes > 0 && !printed.has(j.id)) next = issueTicket(next, j.id, now).data;
+  }
   return next;
+}
+
+/** Unreached stations stay on record (hidden) so Nocturne can learn what tends to be left behind. */
+function leaveBehind(sessions: StudySession[], date: string): StudySession[] {
+  return sessions.map((s) =>
+    s.date === date && s.status === "planned" ? { ...s, status: "skipped" as const, locked: false, endedBy: "unreached" as const } : s,
+  );
+}
+
+/**
+ * The journey's phase and clock, made to agree with the route after it
+ * changed: nothing left means Final Station, and a stop or pause ends when
+ * the next station leaves.
+ */
+export function settlePhase(data: NocturneData, now: Date): NocturneData {
+  const j = journeyFor(data, serviceDate(now));
+  if (!j?.startedAt || j.phase === "final") return data;
+  const active = activeSession(data.sessions);
+  if (active) return data;
+  const next = upcomingOn(data.sessions, j.date)[0];
+  if (!next) return replaceJourney(data, { ...j, phase: "final", stopEndsAt: null });
+  if (j.phase === "boarding") return data;
+  if (j.phase === "cabin") return replaceJourney(data, afterStation(data, j, now));
+  const start = new Date(next.plannedStart).getTime();
+  // Planned starts are rounded to five minutes; a stop ends up to that much before.
+  const off = j.stopEndsAt ? Math.abs(start - new Date(j.stopEndsAt).getTime()) > 5 * 60_000 : false;
+  const paused = j.phase === "paused" || (off && start - now.getTime() > 30 * 60_000);
+  const ends = paused || off ? next.plannedStart : j.stopEndsAt;
+  const phase = paused ? "paused" : "stop";
+  if (phase === j.phase && ends === j.stopEndsAt) return data;
+  return replaceJourney(data, { ...j, phase, stopEndsAt: ends });
+}
+
+/** Is the route waiting for a moment that has gone by, or that is no study time any more (another time zone)? */
+function isStale(data: NocturneData, now: Date): boolean {
+  const date = serviceDate(now);
+  const next = upcomingOn(data.sessions, date)[0];
+  if (!next) return false;
+  const windows = availabilityForDate(data.windows, date);
+  const { start, end } = spanOf(next);
+  if (!windows.some((w) => w.start <= start + 0.5 && end - 0.5 <= w.end)) return true;
+  const active = activeSession(data.sessions);
+  const from = now.getTime() + (active ? remainingSeconds(active, now) * 1000 : 0);
+  return from - new Date(next.plannedStart).getTime() > STALE_MINUTES * 60_000;
+}
+
+/**
+ * Time the rest of the night again when its moment has passed (the app lay
+ * open, a stop or pause ran on, a boarding was missed). What no longer fits
+ * goes back to the planner. Returns the same data when the route is current.
+ */
+export function freshen(data: NocturneData, now: Date): NocturneData {
+  const date = serviceDate(now);
+  const existing = journeyFor(data, date);
+  if (existing?.phase === "final" || !isStale(data, now)) return data;
+  let next = data;
+  if (!existing) {
+    // Remember when the train was due, so boarding later still counts as late.
+    const made = ensureJourney(data, now, data.profile.preferredCarriage);
+    next = replaceJourney(made.data, { ...made.journey, plannedArrival: null });
+  }
+  const journey = journeyFor(next, date)!;
+  const retimed = replanToday(next, { now, mode: "retime", reason: "initial" }, journey.focus);
+  // When not everything fits any more, what is due tonight goes first.
+  const planned = retimed.deferred.length > 0 ? replanToday(next, { now, mode: "reoptimize", reason: "initial", scope: "tonight" }, journey.focus) : retimed;
+  next = planned.data;
+  const active = activeSession(next.sessions);
+  if (active && !active.resumedAt) {
+    const end = iso(new Date(now.getTime() + remainingSeconds(active, now) * 1000));
+    next = { ...next, sessions: replaceSession(next.sessions, { ...active, plannedEnd: end }) };
+  }
+  // Someone gone this long is not waiting on the platform: the service is paused until they are back.
+  if (journey.phase === "stop") next = replaceJourney(next, { ...journey, phase: "paused" });
+  return settlePhase(next, now);
 }
 
 export function finishEarly(data: NocturneData, now: Date, wholeTask: boolean): EngineResult {
@@ -378,7 +493,7 @@ export function finishEarly(data: NocturneData, now: Date, wholeTask: boolean): 
   const journey = journeyFor(closedData, closed.date);
   if (!journey) return { data: closedData, change: null };
   const startFrom = new Date(now.getTime() + breakAfter(closed.completedMinutes, stopsOf(closedData.profile)) * 60_000);
-  const planned = replan(closedData, { now, mode: "retime", reason: "finish-early", startFrom }, journey.focus);
+  const planned = replanToday(closedData, { now, mode: "retime", reason: "finish-early", startFrom }, journey.focus);
   const j = afterStation(planned.data, withChange(journey, planned.change), now);
   return { data: replaceJourney(planned.data, j), change: planned.change };
 }
@@ -395,7 +510,7 @@ export function needMoreTime(data: NocturneData, now: Date, minutes: number): En
   const next = { ...data, sessions: replaceSession(data.sessions, extended) };
   const journey = journeyFor(next, active.date);
   if (!journey) return { data: next, change: null };
-  const planned = replan(next, { now, mode: "retime", reason: "more-time" }, journey.focus);
+  const planned = replanToday(next, { now, mode: "retime", reason: "more-time" }, journey.focus);
   return { data: replaceJourney(planned.data, withChange(journey, planned.change)), change: planned.change };
 }
 
@@ -406,12 +521,14 @@ export function needMoreTime(data: NocturneData, now: Date, minutes: number): En
 export function lowFocus(data: NocturneData, now: Date): EngineResult {
   const active = activeSession(data.sessions);
   if (!active) return { data, change: null };
-  const { data: closedData, closed } = closeActive(data, now, "partial");
-  if (!closed) return { data, change: null };
-  const returned = Math.max(0, Math.round(active.workMinutes - closed.creditedMinutes));
+  const ridden = elapsedSeconds(active, now) >= MIN_RIDE_SECONDS;
+  const { data: closedData, closed } = ridden
+    ? closeActive(data, now, "partial")
+    : { data: { ...data, sessions: replaceSession(data.sessions, unstarted(active)) }, closed: null };
+  const returned = closed ? Math.max(0, Math.round(active.workMinutes - closed.creditedMinutes)) : 0;
   const stopEnd = new Date(now.getTime() + LOW_FOCUS_STOP_MINUTES * 60_000);
-  const planned = replan(
-    { ...closedData, sessions: replaceSession(closedData.sessions, { ...closed, focusAfter: "low" }) },
+  const planned = replanToday(
+    closed ? { ...closedData, sessions: replaceSession(closedData.sessions, { ...closed, focusAfter: "low" }) } : closedData,
     {
       now,
       mode: "reoptimize",
@@ -452,7 +569,7 @@ export function resume(data: NocturneData, now: Date): EngineResult {
   const next = { ...data, sessions: replaceSession(data.sessions, resumed) };
   const journey = journeyFor(next, active.date);
   if (!journey) return { data: next, change: null };
-  const planned = replan(next, { now, mode: "retime", reason: "depart" }, journey.focus);
+  const planned = replanToday(next, { now, mode: "retime", reason: "depart" }, journey.focus);
   return { data: planned.data, change: null };
 }
 
@@ -463,10 +580,16 @@ export function depart(data: NocturneData, now: Date): EngineResult {
   if (!journey) return { data, change: null };
   // A station is already running (another tab or device departed first).
   if (activeSession(data.sessions)) return { data, change: null };
-  const next = upcomingOn(data.sessions, date)[0];
-  if (!next) return { data: replaceJourney(data, { ...journey, phase: "final", stopEndsAt: null }), change: null };
-  const started: NocturneData = { ...data, sessions: startStation(data, next, now, journey.focus) };
-  const planned = replan(started, { now, mode: "retime", reason: "depart" }, journey.focus);
+  // After a long wait the next station may not fit the evening any more.
+  const window = windowAt(data, now);
+  const closing = !!window && window.end - serviceMinutes(now, date) < 5;
+  const current = isStale(data, now) || closing ? replanToday(data, { now, mode: "retime", reason: "depart" }, journey.focus).data : data;
+  const next = upcomingOn(current.sessions, date)[0];
+  if (!next) return { data: replaceJourney(current, { ...journey, phase: "final", stopEndsAt: null }), change: null };
+  // That station waits for the next window, unless the traveller leaves early on purpose.
+  if (closing) return { data: replaceJourney(current, afterStation(current, journey, now)), change: null };
+  const started: NocturneData = { ...current, sessions: startStation(current, next, now, journey.focus) };
+  const planned = replanToday(started, { now, mode: "retime", reason: "depart" }, journey.focus);
   return { data: replaceJourney(planned.data, { ...journey, phase: "cabin", stopEndsAt: null }), change: null };
 }
 
@@ -474,8 +597,8 @@ export function extendStop(data: NocturneData, now: Date, minutes: number): Engi
   const journey = journeyFor(data, serviceDate(now));
   if (!journey?.stopEndsAt) return { data, change: null };
   const end = new Date(Math.max(now.getTime(), new Date(journey.stopEndsAt).getTime()) + minutes * 60_000);
-  const planned = replan(data, { now, mode: "retime", reason: "edit", startFrom: end }, journey.focus);
-  return { data: replaceJourney(planned.data, { ...journey, stopEndsAt: iso(end) }), change: null };
+  const planned = replanToday(data, { now, mode: "retime", reason: "edit", startFrom: end }, journey.focus);
+  return { data: settlePhase(replaceJourney(planned.data, { ...journey, stopEndsAt: iso(end) }), now), change: null };
 }
 
 /** Signal change at a Station Stop or before resuming service. */
@@ -483,12 +606,12 @@ export function reassessFocus(data: NocturneData, now: Date, level: FocusLevel):
   const journey = journeyFor(data, serviceDate(now));
   if (!journey || journey.focus === level) return { data, change: null };
   const startFrom = journey.stopEndsAt ? new Date(journey.stopEndsAt) : now;
-  const planned = replan(data, { now, mode: "reoptimize", reason: "signal-change", focus: level, startFrom, scope: "tonight" }, level);
+  const planned = replanToday(data, { now, mode: "reoptimize", reason: "signal-change", focus: level, startFrom, scope: "tonight" }, level);
   const updated = withChange(
     { ...journey, focus: level, focusLog: [...journey.focusLog, { at: iso(now), level }] },
     planned.change,
   );
-  return { data: replaceJourney(planned.data, updated), change: planned.change };
+  return { data: settlePhase(replaceJourney(planned.data, updated), now), change: planned.change };
 }
 
 /** Resume after "Service paused": rebuild with actual progress, then depart. */
@@ -496,7 +619,7 @@ export function resumeService(data: NocturneData, now: Date, focus: FocusLevel):
   const journey = journeyFor(data, serviceDate(now));
   if (!journey) return { data, change: null };
   if (activeSession(data.sessions)) return { data, change: null };
-  const planned = replan(data, { now, mode: "reoptimize", reason: "service-resume", focus, scope: "tonight" }, focus);
+  const planned = replanToday(data, { now, mode: "reoptimize", reason: "service-resume", focus, scope: "tonight" }, focus);
   const updated = withChange(
     { ...journey, focus, focusLog: [...journey.focusLog, { at: iso(now), level: focus }] },
     planned.change,
@@ -505,23 +628,22 @@ export function resumeService(data: NocturneData, now: Date, focus: FocusLevel):
   return { data: departed.data, change: planned.change };
 }
 
+/** Close the running station with what was ridden; one that barely started goes back on the route. */
+export function bankActive(data: NocturneData, now: Date, endedBy: SessionEnd): NocturneData {
+  const active = activeSession(data.sessions);
+  if (!active) return data;
+  if (elapsedSeconds(active, now) >= MIN_RIDE_SECONDS) return closeActive(data, now, "partial", endedBy).data;
+  return { ...data, sessions: replaceSession(data.sessions, unstarted(active)) };
+}
+
 /**
  * End the night: bank any running station, and hand every station that was
  * not reached back to the planner so its work flows to later days.
  */
 export function endJourney(data: NocturneData, now: Date): EngineResult {
   const date = serviceDate(now);
-  let next = data;
-  const active = activeSession(data.sessions);
-  if (active && elapsedSeconds(active, now) >= 60) next = closeActive(data, now, "partial", "ended").data;
-  else if (active) next = { ...next, sessions: replaceSession(next.sessions, { ...active, status: "planned", resumedAt: null }) };
-  // Unreached stations stay on record (hidden) so Nocturne can learn what tends to be left behind.
-  next = {
-    ...next,
-    sessions: next.sessions.map((s) =>
-      s.date === date && s.status === "planned" ? { ...s, status: "skipped" as const, locked: false, endedBy: "unreached" as const } : s,
-    ),
-  };
+  let next = bankActive(data, now, "ended");
+  next = { ...next, sessions: leaveBehind(next.sessions, date) };
   const journey = journeyFor(next, date);
   if (!journey) return { data: next, change: null };
   // The train stops here, now: that is its arrival, even with nothing ridden.
@@ -556,12 +678,11 @@ export function removeTask(data: NocturneData, taskId: string, now: Date): Engin
   let next = data;
   const active = activeSession(next.sessions);
   let journey = journeyFor(next, date);
-  if (active?.taskId === taskId) {
-    if (elapsedSeconds(active, now) >= 60) next = closeActive(next, now, "partial", "removed").data;
-    else next = { ...next, sessions: next.sessions.filter((s) => s.id !== active.id) };
-  }
-  const hasHistory = next.sessions.some((s) => s.taskId === taskId && (s.status === "done" || s.status === "partial"));
-  const sessions = next.sessions.filter((s) => !(s.taskId === taskId && (s.status === "planned" || s.status === "skipped")));
+  if (active?.taskId === taskId) next = bankActive(next, now, "removed");
+  // Stations a past night left behind count in its ticket, so they stay on record too.
+  const onRecord = (s: StudySession) => s.status === "done" || s.status === "partial" || s.endedBy === "unreached";
+  const hasHistory = next.sessions.some((s) => s.taskId === taskId && onRecord(s));
+  const sessions = next.sessions.filter((s) => s.taskId !== taskId || onRecord(s));
   const tasks = hasHistory
     ? next.tasks.map((t) => (t.id === taskId ? { ...t, status: "archived" as const, updatedAt: iso(now) } : t))
     : next.tasks.filter((t) => t.id !== taskId);
@@ -570,7 +691,7 @@ export function removeTask(data: NocturneData, taskId: string, now: Date): Engin
   journey = journeyFor(next, date);
   if (journey?.phase === "final") return { data: next, change: null };
   const startFrom = journey?.phase === "stop" && journey.stopEndsAt ? new Date(journey.stopEndsAt) : undefined;
-  const planned = replan(next, { now, mode: "reoptimize", reason: "task-change", startFrom }, journey?.focus ?? "steady");
+  const planned = replanToday(next, { now, mode: "reoptimize", reason: "task-change", startFrom }, journey?.focus ?? "steady");
   next = planned.data;
   const current = journeyFor(next, date);
   if (current?.startedAt && active?.taskId === taskId) {
@@ -578,7 +699,7 @@ export function removeTask(data: NocturneData, taskId: string, now: Date): Engin
   } else if (current?.startedAt) {
     next = replaceJourney(next, withChange(current, planned.change));
   }
-  return { data: next, change: planned.change };
+  return { data: settlePhase(next, now), change: planned.change };
 }
 
 /**
@@ -590,7 +711,7 @@ export function continueService(data: NocturneData, now: Date): EngineResult & {
   const journey = journeyFor(data, date);
   if (!journey) return { data, change: null, added: false };
   const cleared = { ...data, sessions: data.sessions.filter((s) => !(s.date === date && s.endedBy === "unreached")) };
-  const planned = replan(cleared, { now, mode: "reoptimize", reason: "optimize" }, journey.focus);
+  const planned = replanToday(cleared, { now, mode: "reoptimize", reason: "optimize" }, journey.focus);
   const added = upcomingOn(planned.data.sessions, date).length > 0;
   if (!added) return { data, change: null, added: false };
   const reopened: Journey = { ...journey, phase: "stop", completedAt: null, stopEndsAt: null };

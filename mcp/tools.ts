@@ -10,6 +10,7 @@ import { forecast } from "../src/core/planner";
 import { parseQuickAdd } from "../src/core/quickadd";
 import { applyRescue, rescuePlan, type RescuePlan } from "../src/core/rescue";
 import { routeOf } from "../src/core/sessions";
+import { summarizeJourney } from "../src/core/stats";
 import { stationLabel } from "../src/core/stations";
 import { addDays, clock, formatHM, serviceDate } from "../src/core/time";
 import type { Level, NocturneData, RouteChange, Task } from "../src/core/types";
@@ -368,6 +369,7 @@ export const TOOLS: ToolDef[] = [
         today,
         on_time: s.onTime,
         late: s.late,
+        overdue: s.overdue,
         needed_minutes: s.neededMinutes,
         available_minutes: s.availableMinutes,
         tasks: s.arrivals.map((a) => ({
@@ -425,14 +427,18 @@ export const TOOLS: ToolDef[] = [
       const nights = d.journeys
         .filter((j) => j.date >= from && j.startedAt)
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((j) => ({
-          date: j.date,
-          ended: j.phase === "final",
-          focused_minutes: j.focusedMinutes,
-          planned_minutes: j.plannedMinutes,
-          stations: `${j.stationsCompleted}/${j.stationsPlanned}`,
-          route_changes: j.routeChanges,
-        }));
+        .map((j) => {
+          // The same figures the traveller sees on that night's ticket.
+          const n = summarizeJourney(d, j);
+          return {
+            date: j.date,
+            ended: j.phase === "final",
+            focused_minutes: n.focusedMinutes,
+            planned_minutes: n.plannedMinutes,
+            stations: `${n.stationsCompleted}/${n.stationsTotal}`,
+            route_changes: j.routeChanges,
+          };
+        });
       return {
         from,
         nights,

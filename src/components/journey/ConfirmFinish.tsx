@@ -18,17 +18,15 @@ export function ConfirmFinish({ tasks, compact = false }: { tasks: Task[]; compa
     <section aria-label={t("journey.plannedTimeUsedUp")} className={compact ? "space-y-4" : "space-y-5 border-t border-rule pt-6"}>
       {waiting.map((task) => (
         <div key={task.id} className="animate-rise">
-          <p className="text-sm text-paper-dim">
-            {t("journey.hasUsedTime", { title: task.title })}
-          </p>
+          <p className="text-[1.0625rem] leading-snug text-paper">{t("journey.hasUsedTime", { title: task.title })}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => completeTask(task.id)}>
+            <Button variant="primary" size="sm" className="!px-6" onClick={() => completeTask(task.id)}>
               {t("journey.yesComplete")}
             </Button>
-            <Button variant="quiet" size="sm" onClick={() => addTaskTime(task.id, 30)}>
+            <Button variant="secondary" size="sm" onClick={() => addTaskTime(task.id, 30)}>
               {t("journey.needs30MinMore")}
             </Button>
-            <Button variant="quiet" size="sm" onClick={() => addTaskTime(task.id, 60)}>
+            <Button variant="secondary" size="sm" onClick={() => addTaskTime(task.id, 60)}>
               {t("journey.needs1HourMore")}
             </Button>
           </div>

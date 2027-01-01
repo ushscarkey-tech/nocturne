@@ -3,6 +3,7 @@
  * immediately: a student with a few deadlines this week, a Biology Midterm
  * line, weekday evening Service Time and a week of past journeys.
  */
+import { stopsOf } from "./availability";
 import { newId } from "./ids";
 import { planToday } from "./planner";
 import { boardingDetails, stationName } from "./stations";
@@ -221,6 +222,11 @@ export function createSeedData(now: Date, profileBase?: Partial<Profile>, locale
       changeLog: [],
     };
     journeys.push(journey);
+    for (const s of daySessions) {
+      const t = tasks.find((x) => x.id === s.taskId);
+      // A finished task was finished when its last station ended.
+      if (t?.status === "done") t.completedAt = s.actualEnd;
+    }
     tickets.push({
       id: newId(),
       journeyId: journey.id,
@@ -234,7 +240,7 @@ export function createSeedData(now: Date, profileBase?: Partial<Profile>, locale
   const base: NocturneData = { profile, tasks, windows, sessions, lines, journeys, tickets };
   // Tonight's route, built by the real planner.
   const planned = planToday(
-    { tasks, windows, sessions, userId },
+    { tasks, windows, sessions, userId, stops: stopsOf(profile) },
     { now, focus: "steady", mode: "reoptimize", reason: "initial" },
   );
   return { ...base, sessions: planned.sessions };

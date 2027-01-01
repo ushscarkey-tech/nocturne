@@ -1,7 +1,6 @@
 import type source from "../en/auth";
 
 const auth: Partial<Record<keyof typeof source, string>> = {
-  "auth.headline": "换台设备也能接着用",
   "auth.signInForm": "登录",
   "auth.createAccountForm": "创建账户",
   "auth.name": "名字",
@@ -22,14 +21,12 @@ const auth: Partial<Record<keyof typeof source, string>> = {
   "auth.errorWeakPassword": "密码至少需要6个字符。",
   "auth.errorTooMany": "尝试次数过多，请稍后再试。",
   "auth.errorNetwork": "当前没有网络，联网后请重试。",
-  "auth.syncPitch": "这台设备上的记录会移到账户里，在任何设备上都能接着用。",
   "auth.google": "使用 Google 继续",
   "auth.or": "或使用邮箱",
   "auth.forgot": "忘记密码？",
   "auth.resetSent": "已发送设置新密码的链接，请查收邮件。",
   "auth.resetNeedEmail": "请先在上面填写邮箱。",
   "auth.later": "以后再说",
-  "auth.laterNote": "现有记录会留在这台设备上。你可以随时在设置中登录，登录后记录会移到账户里。",
   "auth.cancelled": "已取消。",
   "auth.errorPopupBlocked": "登录窗口被拦截了。请允许此网站弹出窗口，然后重试。",
   "auth.errorDomain": "暂时无法从这个网址登录。",

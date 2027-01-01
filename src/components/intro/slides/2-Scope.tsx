@@ -5,7 +5,6 @@ import { at, C, shown, size, SlideFrame, Station, Terminal, useCopy, type Scene,
 
 interface Copy {
   title: string;
-  body: string;
   /** The words over the field, as in the goal form. */
   field: string;
   lines: [string, string];
@@ -18,18 +17,16 @@ interface Copy {
 
 const COPY: Record<Locale, Copy> = {
   ko: {
-    title: "시험 범위를 적으면 \n남은 날에 나눠 담아요",
-    body: "‘1~4단원’이라고 한 줄만 적어도 단원마다 따로 나누고, 전날에는 총복습을 넣어요.",
+    title: "시험 범위를 적으면 \n날마다 나뉜다",
     field: "끝내야 할 것",
     lines: ["1~4단원 1시간", "기출문제 1시간"],
     items: ["1단원", "2단원", "3단원", "4단원", "기출문제", "총복습"],
     days: ["화", "수", "목", "금", "토", "일", "월"],
     exam: "생명과학 시험",
-    finishes: "일요일에 끝나요",
+    finishes: "일요일에 끝",
   },
   en: {
     title: "Your exam topics, \nspread over your days",
-    body: "Write “Chapters 1-4” on one line and it becomes four tasks, with a review the day before.",
     field: "What has to be done",
     lines: ["Chapters 1-4, 1 hour", "Past papers 1 hour"],
     items: ["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Past papers", "Review"],
@@ -39,7 +36,6 @@ const COPY: Record<Locale, Copy> = {
   },
   ja: {
     title: "試験範囲を書くと、\n残りの日に割り振ります",
-    body: "「1~4章」と1行書くだけで章ごとに分かれ、前日には総復習が入ります。",
     field: "終わらせること",
     lines: ["1~4章 1時間", "過去問 1時間"],
     items: ["1章", "2章", "3章", "4章", "過去問", "総復習"],
@@ -49,7 +45,6 @@ const COPY: Record<Locale, Copy> = {
   },
   zh: {
     title: "写下考试范围，\n就会分配到剩下的每一天",
-    body: "只写一行“1~4章”，也会按章拆开，考前一天再安排总复习。",
     field: "要完成的内容",
     lines: ["1~4章 1小时", "历年真题 1小时"],
     items: ["1章", "2章", "3章", "4章", "历年真题", "总复习"],
@@ -59,13 +54,13 @@ const COPY: Record<Locale, Copy> = {
   },
 };
 
-const LINE = "#4fd0b8";
+const LINE = "#d8b988";
 
 /** What Nocturne does first: a pasted scope becomes stations on the days before the exam (core/goal). */
 export default function Scope({ active }: SlideProps) {
   const c = useCopy(COPY);
   return (
-    <SlideFrame active={active} title={c.title} body={c.body} holds={[1100, 1500, 1300, 2000, 6500]}>
+    <SlideFrame active={active} title={c.title} holds={[1100, 1500, 1300, 2000, 6500]}>
       {(scene) => <Spread {...scene} c={c} />}
     </SlideFrame>
   );
@@ -82,7 +77,7 @@ function Spread({ step, wide, h, c }: Scene & { c: Copy }) {
   const cardAt = (i: number): [number, number] => {
     if (step >= 3 || i === 5) {
       const [x, y] = day(i);
-      return wide ? [x, y - 68] : [x + 34 + chip.w / 2, y];
+      return wide ? [x, y - 60] : [x + 34 + chip.w / 2, y];
     }
     const row = box.y + box.first + (i === 4 ? box.row : 0) - box.font * 0.34;
     if (wide) return [box.w + 96 + (i === 4 ? 0 : i * (chip.w + 10)), row];
@@ -91,12 +86,12 @@ function Spread({ step, wide, h, c }: Scene & { c: Copy }) {
   const [ex, ey] = day(6);
   return (
     <>
-      <text x={0} y={wide ? 20 : 16} fontSize={box.label} fontWeight={600} fill={C.mist}>
+      <text x={0} y={wide ? 20 : 16} fontSize={box.label} fontWeight={400} fill={C.mist}>
         {c.field}
       </text>
-      <rect x={0} y={box.y} width={box.w} height={box.h} rx={wide ? 14 : 10} fill={C.field} />
+      <path d={`M0 ${box.y + box.h}H${box.w}`} stroke={LINE} strokeWidth={1} />
       {c.lines.map((l, i) => (
-        <text key={l} x={wide ? 24 : 16} y={box.y + box.first + i * box.row} fontSize={box.font} fontWeight={500} fill={C.paper} style={shown(step >= 1, i * 350)}>
+        <text key={l} x={0} y={box.y + box.first + i * box.row} fontSize={box.font} fontWeight={500} fill={C.paper} style={shown(step >= 1, i * 350)}>
           {l}
         </text>
       ))}
@@ -115,25 +110,25 @@ function Spread({ step, wide, h, c }: Scene & { c: Copy }) {
         return (
           <g key={d} style={at(x, y, 0)}>
             {i < 6 && <Station wide={wide} />}
-            <text x={wide ? 0 : -30} y={wide ? s.below + 4 : 6} textAnchor={wide ? "middle" : "end"} fontSize={wide ? 25 : 18} fontWeight={600} fill={C.dim}>
+            <text x={wide ? 0 : -30} y={wide ? s.below + 4 : 6} textAnchor={wide ? "middle" : "end"} fontSize={wide ? 25 : 18} fontWeight={400} fill={C.dim}>
               {d}
             </text>
           </g>
         );
       })}
       <Terminal wide={wide} x={ex} y={ey} />
-      <text x={wide ? 1120 : ex + 34} y={wide ? ey - 59 : ey + 7} textAnchor={wide ? "end" : "start"} fontSize={wide ? 24 : 21} fontWeight={700} fill={C.paper}>
+      <text x={wide ? 1120 : ex + 34} y={wide ? ey - 46 : ey + 7} textAnchor={wide ? "end" : "start"} fontSize={wide ? 24 : 21} fontWeight={400} fill={C.paper}>
         {c.exam}
       </text>
-      <text x={wide ? 1120 : 360} y={wide ? 118 : day(5)[1] + 6} textAnchor="end" fontSize={wide ? 40 : 18} fontWeight={700} fill={wide ? C.paper : C.dim} style={shown(step >= 4, 300)}>
+      <text x={wide ? 1120 : 360} y={wide ? 118 : day(5)[1] + 6} textAnchor="end" fontSize={wide ? 40 : 18} fontWeight={400} fill={wide ? C.paper : C.dim} style={shown(step >= 4, 300)}>
         {c.finishes}
       </text>
 
       {c.items.map((item, i) => (
         <g key={item} style={at(...cardAt(i), 950, { delay: step >= 3 ? i * 110 : 0 })}>
           <g style={shown(i === 5 ? step >= 4 : step >= 2, step === 2 ? i * 90 : 0)}>
-            <rect x={-chip.w / 2} y={-chip.h / 2} width={chip.w} height={chip.h} rx={wide ? 10 : 8} fill={LINE} stroke={C.ground} strokeWidth={step === 2 ? 2 : 0} />
-            <text y={chip.font * 0.36} textAnchor="middle" fontSize={chip.font} fontWeight={700} fill={C.deep}>
+            <rect x={-chip.w / 2} y={-chip.h / 2} width={chip.w} height={chip.h} rx={3} fill={C.ground} stroke={LINE} strokeWidth={1} />
+            <text y={chip.font * 0.36} textAnchor="middle" fontSize={chip.font} fontWeight={400} fill={C.paper}>
               {item}
             </text>
           </g>

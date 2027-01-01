@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { PlatformScene } from "@/components/scene/PlatformScene";
+import { Vestibule } from "@/components/shell/Vestibule";
 import { enterDemo, hasGoogleSignIn, isCloudConfigured, resetPassword, signIn, signInWithGoogle, signUp } from "@/state/session";
 import { useI18n, type MessageKey } from "@/i18n";
 
@@ -86,28 +86,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden">
-      <PlatformScene className="fixed inset-0 -z-10" stationName="NOCTURNE" fade={false} />
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(180deg,rgba(6,14,12,0.55)_0%,rgba(6,14,12,0.82)_45%,rgba(6,14,12,0.96)_100%)]" />
-
-      <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12">
-        <p className="animate-enter text-lg font-extrabold tracking-tight">Nocturne</p>
-        <h1 className="mt-5 animate-enter font-display text-[2rem] leading-tight" style={{ animationDelay: "120ms" }}>
-          {t("auth.headline")}
-        </h1>
-        <p className="mt-3 animate-enter text-[0.9375rem] leading-relaxed text-mist" style={{ animationDelay: "240ms" }}>
-          {isCloudConfigured ? t("auth.syncPitch") : t("auth.noSupabase")}
-        </p>
-
+    <Vestibule title={t(isCloudConfigured ? "auth.signIn" : "auth.noSupabase")}>
         {isCloudConfigured && (
-          <div className="mt-9 animate-enter" style={{ animationDelay: "360ms" }}>
+          <div className="mt-7 animate-[deal_700ms_var(--ease-glide)_200ms_both]">
             {hasGoogleSignIn && (
               <>
                 <Button variant="primary" size="lg" className="w-full gap-3" onClick={google} disabled={busy}>
                   <GoogleMark />
                   {t("auth.google")}
                 </Button>
-                <p className="my-6 flex items-center gap-3 text-sm text-mist before:h-px before:flex-1 before:bg-rule-soft after:h-px after:flex-1 after:bg-rule-soft">
+                <p className="my-6 flex items-center gap-3 text-[0.9375rem] text-mist before:h-px before:flex-1 before:bg-rule-soft after:h-px after:flex-1 after:bg-rule-soft">
                   {t("auth.or")}
                 </p>
               </>
@@ -115,16 +103,16 @@ export default function LoginPage() {
             <form onSubmit={submit} className="space-y-5" aria-label={mode === "signin" ? t("auth.signInForm") : t("auth.createAccountForm")}>
               {mode === "signup" && (
                 <label className="block">
-                  <span className="text-[0.9375rem] font-medium text-paper-dim">{t("auth.name")}</span>
+                  <span className="text-[0.9375rem] text-mist">{t("auth.name")}</span>
                   <input className="field" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                 </label>
               )}
               <label className="block">
-                <span className="text-[0.9375rem] font-medium text-paper-dim">{t("auth.email")}</span>
+                <span className="text-[0.9375rem] text-mist">{t("auth.email")}</span>
                 <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
               </label>
               <label className="block">
-                <span className="text-[0.9375rem] font-medium text-paper-dim">{t("auth.password")}</span>
+                <span className="text-[0.9375rem] text-mist">{t("auth.password")}</span>
                 <input
                   className="field"
                   type="password"
@@ -149,11 +137,11 @@ export default function LoginPage() {
                 {busy ? t("auth.signing") : mode === "signin" ? t("auth.signIn") : t("auth.createAccount")}
               </Button>
               <div className="flex items-center justify-between gap-4 text-[0.9375rem]">
-                <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="min-h-10 text-mist hover:text-paper">
+                <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="min-h-11 text-mist hover:text-paper">
                   {mode === "signin" ? t("auth.newHere") : t("auth.alreadyTravelling")}
                 </button>
                 {mode === "signin" && (
-                  <button type="button" onClick={forgot} disabled={busy} className="min-h-10 text-mist hover:text-paper">
+                  <button type="button" onClick={forgot} disabled={busy} className="min-h-11 text-mist hover:text-paper">
                     {t("auth.forgot")}
                   </button>
                 )}
@@ -162,14 +150,10 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div className="mt-8 animate-enter border-t border-rule-soft pt-5" style={{ animationDelay: "480ms" }}>
-          <Button variant="ghost" size="md" className="w-full" onClick={later}>
-            {isCloudConfigured ? t("auth.later") : t("auth.exploreDemo")}
-          </Button>
-          <p className="mt-2 text-center text-sm leading-relaxed text-mist">{t("auth.laterNote")}</p>
-        </div>
-      </main>
-    </div>
+        <Button variant="ghost" className="mt-6 w-full" onClick={later}>
+          {isCloudConfigured ? t("auth.later") : t("auth.exploreDemo")}
+        </Button>
+    </Vestibule>
   );
 }
 

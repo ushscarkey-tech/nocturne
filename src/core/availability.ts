@@ -92,15 +92,16 @@ export function windowProblem(w: Pick<StudyWindow, "startTime" | "endTime">): Wi
   return null;
 }
 
-export function windowAppliesTo(w: StudyWindow, date: DateKey): boolean {
+export function windowAppliesTo(w: StudyWindow, date: DateKey, weekday = dayOfWeek(date)): boolean {
   if (!w.enabled) return false;
-  if (w.recurring) return w.dayOfWeek === dayOfWeek(date);
+  if (w.recurring) return w.dayOfWeek === weekday;
   return w.specificDate === date;
 }
 
 /** Service Time for a date: weekly windows + one-off additions − blocked exceptions. */
 export function availabilityForDate(windows: StudyWindow[], date: DateKey): Interval[] {
-  const applicable = windows.filter((w) => windowAppliesTo(w, date));
+  const weekday = dayOfWeek(date);
+  const applicable = windows.filter((w) => windowAppliesTo(w, date, weekday));
   const toInterval = windowInterval;
   const available = applicable.filter((w) => w.kind === "available").map(toInterval);
   const blocked = applicable.filter((w) => w.kind === "blocked").map(toInterval);

@@ -9,8 +9,9 @@
  *   day itself is kept as a buffer and only used when nothing else fits.
  * - Recurring tasks reserve their daily/weekly occurrence first.
  * - Someday tasks (no deadline) only use spare capacity in the coming week.
- * - Feasibility is checked independently with the EDF cumulative test so a
- *   shortfall is reported instead of silently producing an impossible plan.
+ * - Overdue work can't be on time any more: it goes to the first days with room.
+ * - A shortfall is what this very plan leaves out before a deadline, so the
+ *   conflict, the arrival forecast and the goals always name the same minutes.
  */
 import { availabilityForDate, breakAfter, capacityOf, clipIntervals, subtractIntervals, type Interval, type Stops } from "./availability";
 import { creditedOn, remainingSeconds, spanOf } from "./sessions";
@@ -18,7 +19,8 @@ import { addDays, dayOfWeek, diffDays, roundTo, roundUp, serviceDate, serviceMin
 import type { DateKey, StudySession, StudyWindow, Task } from "./types";
 
 export const DEFAULT_HORIZON = 14;
-export const MAX_HORIZON = 60;
+/** Long enough for an exam a school year away: a day past the horizon would count as "doesn't fit". */
+export const MAX_HORIZON = 366;
 const PREFERRED_CHUNK = 50;
 
 export interface AllocatorInput {
@@ -79,6 +81,11 @@ export function recursOn(t: Task, date: DateKey): boolean {
   return t.recurrence.days.includes(dayOfWeek(date));
 }
 
+/** The deadline has passed: the work is still planned, but it can no longer be on time. */
+export function isOverdue(t: Task, today: DateKey): boolean {
+  return !isRecurring(t) && t.deadline !== null && t.deadline < today;
+}
+
 /** Busy blocks (in minutes past midnight) and committed work per task for a day. */
 function fixedOn(
   sessions: StudySession[],
@@ -124,13 +131,23 @@ export function allocate(input: AllocatorInput): Forecast {
 
   // ---- Day capacities -------------------------------------------------------
   const days: DayPlan[] = [];
+  const ahead = sessions.filter((s) => s.date >= today && (s.status === "active" || s.status === "planned"));
+  // A station never stands for more than its task still needs (progress logged mid-ride).
+  const needed = new Map(tasks.filter((t) => !isRecurring(t)).map((t) => [t.id, isSchedulable(t) ? t.remainingMinutes : 0]));
   for (let i = 0; i < horizon; i++) {
     const date = addDays(today, i);
     let intervals = availabilityForDate(windows, date);
-    const { blocks, committed } = fixedOn(sessions, date, today, now, keepTodayPlan, input.stops);
+    const { blocks, committed } = fixedOn(ahead, date, today, now, keepTodayPlan, input.stops);
+    for (const id of Object.keys(committed)) {
+      const left = needed.get(id);
+      if (left === undefined) continue;
+      committed[id] = Math.min(committed[id], left);
+      needed.set(id, left - committed[id]);
+      if (committed[id] <= 0) delete committed[id];
+    }
     if (i === 0) intervals = clipIntervals(intervals, roundUp(input.todayFrom ?? serviceMinutes(now, today), 5));
     intervals = subtractIntervals(intervals, blocks);
-    days.push({ date, index: i, intervals, capacity: capacityOf(intervals, input.stops), load: 0, allocations: {}, committed });
+    days.push({ date, index: i, intervals, capacity: Math.floor(capacityOf(intervals, input.stops)), load: 0, allocations: {}, committed });
   }
 
   const committedTotal = (taskId: string) => days.reduce((sum, d) => sum + (d.committed[taskId] ?? 0), 0);
@@ -144,20 +161,25 @@ export function allocate(input: AllocatorInput): Forecast {
   const allowedOn = (t: Task, d: DayPlan) => !(d.index === 0 && (keepTodayPlan || excludeToday.has(t.id)));
 
   // ---- Recurring occurrences ------------------------------------------------
-  const recurringNeed: Record<string, number>[] = days.map(() => ({}));
+  const recurringTaken = days.map(() => 0);
   for (const d of days) {
     for (const t of recurringTasks) {
       if (!recursOn(t, d.date) || !allowedOn(t, d)) continue;
       let need = t.estimatedMinutes - (d.committed[t.id] ?? 0);
       if (d.index === 0) need -= creditedOn(sessions, t.id, d.date);
       need = Math.max(0, need);
-      recurringNeed[d.index][t.id] = need;
-      give(d, t.id, Math.min(need, free(d)));
+      const taken = Math.min(need, free(d));
+      // What a day can't hold of a daily task rests; it is not owed to a deadline.
+      recurringTaken[d.index] += taken;
+      give(d, t.id, taken);
     }
   }
 
   // ---- Deadline work (EDF) ---------------------------------------------------
-  const deadlineIndex = (t: Task) => Math.max(0, diffDays(today, t.deadline!));
+  const due = new Map(deadlineTasks.map((t) => [t.id, Math.max(0, diffDays(today, t.deadline!))]));
+  const deadlineIndex = (t: Task) => due.get(t.id)!;
+  /** The last day a task may be planned on. */
+  const lastIndex = (t: Task) => (isOverdue(t, today) ? horizon - 1 : Math.min(deadlineIndex(t), horizon - 1));
   const byUrgency = [...deadlineTasks].sort(
     (a, b) => deadlineIndex(a) - deadlineIndex(b) || b.importance - a.importance || a.createdAt.localeCompare(b.createdAt),
   );
@@ -168,13 +190,25 @@ export function allocate(input: AllocatorInput): Forecast {
     let left = Math.max(0, t.remainingMinutes - committedTotal(t.id));
     allocatable[t.id] = left;
     if (left <= 0) continue;
-    const dl = Math.min(deadlineIndex(t), horizon - 1);
+    if (isOverdue(t, today)) {
+      for (const d of days) if (left > 0) left = distribute(t, left, [d], true);
+      if (left > 0) unscheduled[t.id] = left;
+      continue;
+    }
+    const dl = lastIndex(t);
     const soft = dl >= 1 ? dl - 1 : 0;
     // 1) spread across the days before the buffer; 2) let those days take
     // more; 3) only then touch the deadline day itself.
     left = distribute(t, left, days.slice(0, soft + 1), false);
     if (left > 0) left = distribute(t, left, days.slice(0, soft + 1), true);
     if (left > 0) left = distribute(t, left, days.slice(0, dl + 1), true);
+    // Minutes too few for a station of their own still lengthen one of the task's
+    // stations that day: never say "doesn't fit" with time standing empty.
+    for (const d of days.slice(0, dl + 1)) {
+      const extra = t.splittable && (d.allocations[t.id] ?? 0) > 0 ? Math.min(left, free(d)) : 0;
+      give(d, t.id, extra);
+      left -= extra;
+    }
     if (left > 0) unscheduled[t.id] = left;
   }
 
@@ -212,7 +246,7 @@ export function allocate(input: AllocatorInput): Forecast {
         d.allocations[t.id] = part;
         left.set(t.id, left.get(t.id)! - part);
         share -= part;
-        late ||= d.index > Math.min(deadlineIndex(t), horizon - 1);
+        late ||= d.index > lastIndex(t);
       }
       late ||= share > 0.5;
     }
@@ -291,39 +325,22 @@ export function allocate(input: AllocatorInput): Forecast {
     return left;
   }
 
-  // ---- Feasibility (EDF cumulative test) ----------------------------------------
+  // ---- Shortfalls ---------------------------------------------------------------
   const conflicts: Conflict[] = [];
-  const deadlines = [...new Set(byUrgency.map((t) => Math.min(deadlineIndex(t), horizon - 1)))].sort((a, b) => a - b);
-  for (const dl of deadlines) {
-    const involved = byUrgency.filter((t) => Math.min(deadlineIndex(t), horizon - 1) <= dl);
-    let required = involved.reduce((sum, t) => sum + (allocatable[t.id] ?? 0), 0);
-    for (let i = 0; i <= dl; i++) required += Object.values(recurringNeed[i]).reduce((a, b) => a + b, 0);
-    const available = days.slice(0, dl + 1).reduce((sum, d) => sum + d.capacity, 0);
-    if (required > available + 0.5) {
-      conflicts.push({
-        deadline: days[dl].date,
-        requiredMinutes: Math.round(required),
-        availableMinutes: Math.round(available),
-        shortfallMinutes: Math.round(required - available),
-        taskIds: involved.map((t) => t.id),
-      });
-    }
-  }
-  // Tasks whose chunking constraints left work unplaced even though totals fit.
-  const unplacedIds = Object.keys(unscheduled).filter((id) => !conflicts.some((c) => c.taskIds.includes(id)));
-  if (unplacedIds.length > 0) {
-    const tasksById = new Map(byUrgency.map((t) => [t.id, t]));
-    for (const id of unplacedIds) {
-      const t = tasksById.get(id)!;
-      const dl = Math.min(deadlineIndex(t), horizon - 1);
-      conflicts.push({
-        deadline: days[dl].date,
-        requiredMinutes: Math.round(allocatable[id]),
-        availableMinutes: Math.round(allocatable[id] - unscheduled[id]),
-        shortfallMinutes: Math.round(unscheduled[id]),
-        taskIds: [id],
-      });
-    }
+  const isShort = byUrgency.some((t) => (unscheduled[t.id] ?? 0) > 0.5);
+  for (const dl of isShort ? [...new Set(byUrgency.map(lastIndex))].sort((a, b) => a - b) : []) {
+    const involved = byUrgency.filter((t) => lastIndex(t) <= dl);
+    const shortfall = involved.reduce((sum, t) => sum + (unscheduled[t.id] ?? 0), 0);
+    if (shortfall <= 0.5) continue;
+    const required =
+      involved.reduce((sum, t) => sum + (allocatable[t.id] ?? 0), 0) + recurringTaken.slice(0, dl + 1).reduce((a, b) => a + b, 0);
+    conflicts.push({
+      deadline: days[dl].date,
+      requiredMinutes: Math.round(required),
+      availableMinutes: Math.round(required) - Math.round(shortfall),
+      shortfallMinutes: Math.round(shortfall),
+      taskIds: involved.map((t) => t.id),
+    });
   }
 
   const overdueTaskIds = deadlineTasks.filter((t) => t.deadline! < today).map((t) => t.id);

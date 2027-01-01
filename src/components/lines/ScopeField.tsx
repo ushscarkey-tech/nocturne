@@ -26,22 +26,21 @@ export function ScopeField({
   return (
     <div>
       <textarea
-        className="field min-h-36 resize-y leading-relaxed"
+        className="field min-h-36 resize-y !border !border-rule-soft !px-4 leading-relaxed focus:!border-lamp"
         value={text}
         onChange={(e) => onText(e.target.value)}
         placeholder={t("goal.scopePlaceholder")}
         aria-label={t("goal.scopeQ")}
         autoFocus={autoFocus}
       />
-      <p className="mt-2 text-sm text-mist">{t("goal.scopeHint")}</p>
       {unmarked && (
         <div className="mt-4 flex items-center justify-between gap-4">
-          <span className="text-[0.9375rem] text-paper-dim">{t("goal.each")}</span>
+          <span className="text-[0.9375rem]">{t("goal.each")}</span>
           <MinutesInput value={each} onChange={onEach} step={15} min={15} max={600} label={t("goal.each")} />
         </div>
       )}
       {items.length > 0 && (
-        <p className="mt-4 text-[0.9375rem] font-medium text-paper">{t("goal.count", { n: items.length, min: items.reduce((a, i) => a + i.minutes, 0) })}</p>
+        <p className="mt-3 text-[0.9375rem] text-mist">{t("goal.count", { n: items.length, min: items.reduce((a, i) => a + i.minutes, 0) })}</p>
       )}
     </div>
   );

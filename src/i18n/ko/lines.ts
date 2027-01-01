@@ -3,7 +3,6 @@ import type source from "../en/lines";
 const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.title": "목표",
   "lines.newLine": "새 목표",
-  "lines.noLines": "시험이나 과제를 하나 정하고 끝내야 할 것을 적어 보세요. 남은 날에 나눠 담고, 언제 끝나는지 알려 드려요.",
   "lines.progress": "진행도",
   "lines.tasksOnThisLine": "할 일",
   "lines.attach": "넣기",
@@ -19,7 +18,6 @@ const lines: Partial<Record<keyof typeof source, string>> = {
   "lines.detach": "빼기",
   "lines.lineName": "이름",
   "lines.targetDate": "날짜",
-  "lines.targetDateHint": "시험 날이나 제출하는 날이에요.",
   "lines.notes": "메모",
   "lines.nameRequired": "목표 이름을 적어 주세요.",
   "lines.back": "목표",

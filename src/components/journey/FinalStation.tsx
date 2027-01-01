@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ambience } from "@/audio/useAmbience";
@@ -15,13 +14,13 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { Ticket } from "@/components/ticket/Ticket";
-import { FlipText } from "@/components/scene/FlipText";
 import { haptic } from "@/lib/haptics";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 import { ticketHref } from "@/lib/paths";
 import { continueService, issueTicket } from "@/state/actions";
 import { ConfirmFinish } from "./ConfirmFinish";
-import { LINE_COLOR, StationSign, stationCode } from "./Platform";
+import { Halt } from "./Platform";
+import { useGlass } from "./useRide";
 
 /**
  * The end of the line. The train has stopped, the cabin has gone quiet, and
@@ -40,88 +39,58 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
   const unfinished = data.tasks.filter((x) => s.taskIds.includes(x.id) && x.status === "active" && !x.recurrence && x.remainingMinutes > 0);
   const focusPath = journey.focusLog.map((f) => t(`common.${f.level}` as const));
   const tonightTasks = data.tasks.filter((x) => s.taskIds.includes(x.id));
-  const delay = (ms: number) => ({ animationDelay: `${arriving ? ms + 2800 : ms}ms` });
+  const here = fmt.station(last?.stationName ?? "MIDNIGHT");
+  useEffect(() => useGlass.setState({ big: t("rail.glass.done"), small: here, dim: 0 }), [t, here]);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <header className="flex h-11 items-center justify-end">
-        <Link href="/tonight" className="rounded-lg p-2 text-mist hover:text-paper" aria-label={t("common.back")}>
-          <Icon name="close" size={18} />
-        </Link>
-      </header>
-      <div className="min-h-0 flex-1" />
-
-      <main className="mx-auto w-full max-w-md">
-        <div className="animate-scene-in" style={delay(0)}>
-          <StationSign
-            code={last ? stationCode(route, last.id) : "N01"}
-            name={last?.stationName ?? "MIDNIGHT"}
-            note={t("scene.finalStation")}
-            prev={route.length > 1 ? route[route.length - 2].stationName : undefined}
-            color={LINE_COLOR[journey.selectedCarriage]}
-          />
-        </div>
-        <div className="animate-scene-in" style={delay(700)}>
-          <div className="mt-3 rounded-lg border border-black/60 bg-[#0b0f13]/95 px-5 py-4">
-            <div className="flex items-end justify-between">
-              <p className="tabular text-sm text-mist">{t("scene.arrived")}</p>
-              <p className="tabular text-[2.6rem] font-bold leading-none text-[#e8c88f]">
-                <FlipText text={s.arrival ? clock(s.arrival) : "--:--"} />
-              </p>
-            </div>
-            <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-white/[0.06] pt-3.5 tabular">
-              <Figure label={t("journey.focusedTimeLabel")} value={fmt.duration(s.focusedMinutes)} />
-              <Figure label={t("journey.stationsLabel")} value={`${s.stationsCompleted}/${s.stationsTotal}`} />
-              <Figure label={t("journey.plannedWorkLabel")} value={`${Math.round(s.completionRate * 100)}%`} />
-            </dl>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 [&>*]:whitespace-nowrap">
-              <button type="button" onClick={() => setDetails(true)} className="min-h-9 text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper">
-                {unfinished.length > 0 ? t("scene.unfinished", { n: unfinished.length }) : t("scene.details")}
-              </button>
-              {left >= 20 && !ticket && (
-                nothingDue ? (
-                  <span className="text-sm text-mist">{t("journey.nothingDueNow")}</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setNothingDue(!continueService())}
-                    className="min-h-9 text-right text-sm text-mist underline decoration-rule underline-offset-4 hover:text-paper"
-                  >
-                    {t("journey.serviceTimeLeft", { duration: fmt.duration(left) })}
-                  </button>
-                )
-              )}
-            </div>
-            <div className="mt-2 empty:hidden">
-              <ConfirmFinish tasks={tonightTasks} compact />
-            </div>
+    <>
+      {!printing && (
+        <Halt
+          journey={journey}
+          late={arriving}
+        >
+          <dl className="grid grid-cols-3 text-center">
+            <Figure label={t("journey.focusedTimeLabel")} value={fmt.duration(s.focusedMinutes)} />
+            <Figure label={t("journey.stationsLabel")} value={`${s.stationsCompleted}/${s.stationsTotal}`} />
+            <Figure label={t("scene.arrived")} value={s.arrival ? clock(s.arrival) : "--:--"} />
+          </dl>
+          <div className="mt-3 empty:hidden">
+            <ConfirmFinish tasks={tonightTasks} compact />
           </div>
-        </div>
-      </main>
-
-      <div className="mx-auto mt-4 w-full max-w-md animate-scene-in" style={delay(1300)}>
-        {ticket && !printing ? (
-          <ButtonLink href={ticketHref(journey.id)} variant="primary" size="lg" className="w-full">
-            {t("scene.viewTicket")}
-          </ButtonLink>
-        ) : (
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            onClick={() => {
-              void sfx.unlock();
-              issueTicket(journey.id);
-              setPrinting(true);
-            }}
-          >
-            {t("scene.collectTicket")}
-          </Button>
-        )}
-      </div>
+          <div className="my-4 h-px bg-rule-soft" aria-hidden />
+          {ticket ? (
+            <ButtonLink href={ticketHref(journey.id)} variant="primary" size="lg" className="w-full">
+              {t("scene.viewTicket")}
+            </ButtonLink>
+          ) : (
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                void sfx.unlock();
+                issueTicket(journey.id);
+                setPrinting(true);
+              }}
+            >
+              {t("rail.ticketOut")}
+            </Button>
+          )}
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <Button variant="ghost" size="sm" className="!px-1" onClick={() => setDetails(true)}>
+              {unfinished.length > 0 ? `${t("rail.leftOver")} ${unfinished.length}` : t("scene.details")}
+            </Button>
+            {left >= 20 && !ticket && (
+              <Button variant="ghost" size="sm" className="!px-1" disabled={nothingDue} onClick={() => setNothingDue(!continueService())}>
+                {nothingDue ? t("journey.nothingDueNow") : t("rail.goOn")}
+              </Button>
+            )}
+          </div>
+        </Halt>
+      )}
 
       <Sheet open={details} onClose={() => setDetails(false)} title={t("journey.tonightJourney")} note={t("scene.finalStation")}>
-        <ul className="space-y-2.5 text-sm">
+        <ul className="space-y-3">
           <li className="flex justify-between">
             <span className="text-mist">{t("journey.routeChangesLabel")}</span>
             <span className="tabular text-paper-dim">{journey.routeChanges}</span>
@@ -148,7 +117,7 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
         {unfinished.length > 0 && (
           <div className="mt-8">
             <p className="eyebrow">{t("journey.continuesAnotherDay")}</p>
-            <ul className="mt-2 space-y-1.5 text-sm">
+            <ul className="mt-3 space-y-2">
               {unfinished.map((task) => (
                 <li key={task.id} className="flex justify-between gap-4">
                   <span className="truncate text-paper-dim">{task.title}</span>
@@ -161,15 +130,15 @@ export function FinalStation({ data, journey, now, arriving = false }: { data: N
       </Sheet>
 
       {printing && <JourneyTicketPrinter data={data} journey={journey} onClose={() => setPrinting(false)} />}
-    </div>
+    </>
   );
 }
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="truncate tabular text-[0.75rem] text-mist">{label}</dt>
-      <dd className="mt-1 truncate text-lg text-paper">{value}</dd>
+    <div className="min-w-0 border-rule-soft px-1 [&+&]:border-l">
+      <dt className="text-[0.875rem] text-mist">{label}</dt>
+      <dd className="figure mt-1 truncate text-[1.625rem] leading-tight">{value}</dd>
     </div>
   );
 }
@@ -259,27 +228,16 @@ function JourneyTicketPrinter({ data, journey, onClose }: { data: NocturneData; 
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center bg-night-950/85 px-6 pt-[max(1rem,env(safe-area-inset-top))] animate-fade" role="dialog" aria-label={t("scene.journeyRecord")}>
+    <div className="fixed inset-0 z-40 flex flex-col items-center bg-black/55 px-6 pt-[max(1rem,env(safe-area-inset-top))] animate-fade" role="dialog" aria-label={t("scene.journeyRecord")}>
       <div className="flex w-full max-w-md justify-end">
-        <button type="button" onClick={onClose} className={`rounded-lg p-2 text-mist hover:text-paper ${stage === "printing" || stage === "opening" ? "invisible" : ""}`} aria-label={t("shell.close")}>
+        <button type="button" onClick={onClose} className={`grid size-11 place-items-center rounded-full border border-rule bg-black/35 text-paper transition-colors hover:border-lamp ${stage === "printing" || stage === "opening" ? "invisible" : ""}`} aria-label={t("shell.close")}>
           <Icon name="close" size={18} />
         </button>
       </div>
-      {/* A slim printer under the station clock. */}
-      <div className="mt-2 w-full max-w-[21rem] animate-rise overflow-hidden rounded-[7px] border border-[#877e69] bg-[linear-gradient(180deg,#d8cfb8,#bdb196)] px-4 pb-3 pt-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_30px_60px_-30px_rgba(0,0,0,0.9)]">
-        <div className="-mx-4 flex items-center justify-between border-b-2 border-[#8c2f25] bg-[#1e2c44] px-4 py-2 tabular text-[0.75rem] text-[#d9dde4]">
-          <span>NOCTURNE</span>
-          <span className="flex items-center gap-1.5">
-            {t("scene.journeyRecord")}
-            <span className={`h-1.5 w-1.5 rounded-full ${stage === "printing" ? "bg-[#5fd37a] shadow-[0_0_6px_rgba(95,211,122,0.9)]" : "bg-[#3a3f44]"}`} aria-hidden />
-          </span>
-        </div>
-        <div className="relative mx-auto mt-3 h-3 w-[86%] rounded-lg border border-[#7a715d] bg-[#0b0b0a] shadow-[inset_0_3px_4px_rgba(0,0,0,0.95),0_1px_0_rgba(255,255,255,0.5)]">
-          <span
-            className={`absolute inset-x-2 -bottom-1 h-3 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(224,176,104,0.55),transparent)] blur-[3px] transition-opacity duration-150 ${stage === "printing" ? "opacity-100" : "opacity-0"}`}
-            aria-hidden
-          />
-        </div>
+      {/* A slot in the panel, and nothing else. */}
+      <div className="z-10 mt-4 w-full max-w-[22rem] animate-[hang_700ms_var(--ease-glide)_both]">
+        <p className="mb-5 text-center text-base text-paper-dim">{stage === "printed" || stage === "keeping" ? " " : t("scene.printing")}</p>
+        <div className="h-[7px] rounded-full bg-black shadow-[inset_0_0_0_1px_rgb(216_185_136/0.45),0_0_30px_rgb(255_206_136/0.12)]" />
       </div>
 
       <div className="relative w-full max-w-[21rem] flex-1 overflow-hidden">
@@ -312,11 +270,8 @@ function JourneyTicketPrinter({ data, journey, onClose }: { data: NocturneData; 
       </div>
 
       <div className={`w-full max-w-md pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-opacity duration-150 ${stage === "printed" ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-        <p className="mb-3 text-center text-sm text-mist">
-          <span className="motion-safe-only inline-block animate-hint">↓</span> {t("scene.keepHint")}
-        </p>
         <Button variant="primary" size="lg" className="w-full" onClick={keep} tabIndex={stage === "printed" ? 0 : -1}>
-          {t("scene.keepTicket")}
+          {t("rail.take")}
         </Button>
       </div>
     </div>

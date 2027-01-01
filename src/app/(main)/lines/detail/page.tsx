@@ -12,9 +12,10 @@ import { LineForm } from "@/components/lines/LineForm";
 import { DaysLeft, GoalTrack, GoalVerdict, lineTasks } from "@/components/lines/GoalTrack";
 import { ScopeField } from "@/components/lines/ScopeField";
 import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
+import { Back } from "@/components/rail/Back";
+import { Punch } from "@/components/rail/Punch";
 import { ConflictNotice } from "@/components/tonight/ConflictNotice";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { useI18n } from "@/i18n";
 import { useNow } from "@/lib/hooks";
@@ -46,8 +47,8 @@ function LineDetail() {
   if (!line) {
     return (
       <div>
-        <BackLink />
-        <p className="mt-10 text-paper-dim">{t("lines.lineGone")}</p>
+        <Back href="/lines">{t("lines.back")}</Back>
+        <p className="py-10 text-center text-mist">{t("lines.lineGone")}</p>
       </div>
     );
   }
@@ -60,92 +61,71 @@ function LineDetail() {
   const unattached = data.tasks.filter((x) => x.lineId !== line.id && (x.status === "active" || x.status === "inbox"));
 
   return (
-    <div className="max-w-3xl">
-      <div className="flex items-center justify-between">
-        <BackLink />
-        <Button variant="ghost" size="sm" onClick={() => setSheet("edit")}>
-          {t("common.edit")}
-        </Button>
-      </div>
+    <div className="mx-auto max-w-[44rem]">
+      <Back href="/lines">{t("lines.back")}</Back>
 
-      <header className="mt-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h1 className="font-display min-w-0 text-3xl leading-tight">{line.title}</h1>
-          <DaysLeft status={status} className="text-3xl font-bold" />
+      <header className="animate-[lit_900ms_var(--ease-glide)_both]">
+        <div className="flex items-start justify-between gap-5">
+          <h1 className="min-w-0 break-words font-display text-[2rem] leading-[1.2] lg:text-[2.5rem]">{line.title}</h1>
+          <DaysLeft status={status} className="text-[2.5rem] lg:text-[3rem]" />
         </div>
-        {line.targetDate && <p className="mt-1.5 text-mist">{fmt.longDate(line.targetDate)}</p>}
-        {line.description && <p className="mt-3 max-w-xl whitespace-pre-line leading-relaxed text-paper-dim">{line.description}</p>}
+        {line.targetDate && <p className="mt-1 text-mist">{fmt.longDate(line.targetDate)}</p>}
+        {line.description && <p className="mt-4 whitespace-pre-line leading-relaxed text-paper-dim">{line.description}</p>}
       </header>
 
       {status.tasksTotal > 0 && (
-        <section className="mt-7 rounded-xl bg-night-850 p-5 sm:p-6">
-          <p className="text-xl font-bold leading-snug">
-            <GoalVerdict status={status} className="!font-bold" />
-          </p>
-          <div className="mt-5">
-            <GoalTrack tasks={tasks} status={status} color={color} />
+        <div className="mt-7">
+          <GoalTrack tasks={tasks} status={status} color={color} />
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+            <GoalVerdict status={status} />
+            <span className="text-mist">
+              <span className="figure">{`${status.tasksDone}/${status.tasksTotal}`}</span>
+              {status.left > 0 && status.perDay > 0 && ` · ${t("goal.perDay", { min: status.perDay })}`}
+            </span>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.9375rem] text-mist">
-            <span>{t("goal.progress", { done: status.tasksDone, total: status.tasksTotal })}</span>
-            {status.left > 0 && <span>{t("goal.left", { min: status.left })}</span>}
-            {status.left > 0 && status.perDay > 0 && <span>{t("goal.perDay", { min: status.perDay })}</span>}
-          </div>
+          {status.unestimated > 0 && <p className="mt-1 text-lamp">{t("goal.noEstimate", { n: status.unestimated })}</p>}
           {status.state === "short" && conflict && (
-            <Button variant="primary" className="mt-5" onClick={() => setSheet("fix")}>
+            <Button variant="secondary" className="mt-4" onClick={() => setSheet("fix")}>
               {t("goal.fix")}
             </Button>
           )}
-        </section>
+        </div>
       )}
 
-      {status.state === "done" && (
-        <section className="mt-8">
-          <h2 className="text-2xl font-bold">{t("goal.doneTitle")}</h2>
-          <p className="mt-1 text-paper-dim">{t("goal.doneNote", { goal: line.title })}</p>
-        </section>
+      {tasks.length > 0 && (
+        <ol className="relative mt-8" aria-label={t("lines.tasksOnThisLine")}>
+          <span className="absolute bottom-8 left-[23.5px] top-8 w-px origin-top animate-[grow-down_1100ms_var(--ease-glide)_both] opacity-60" style={{ background: color }} aria-hidden />
+          {tasks.map((task, i) => (
+            <Stop key={task.id} n={i} color={color} task={task} today={today} arrives={planned.get(task.id)?.arrives ?? null} short={planned.get(task.id)?.short ?? 0} />
+          ))}
+          <li className="relative flex min-h-16 items-center gap-1.5">
+            <span className="grid w-12 shrink-0 place-items-center" aria-hidden>
+              <span className="h-px w-5" style={{ background: color }} />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-mist">{line.title}</span>
+            {line.targetDate && <span className="shrink-0 text-mist">{fmt.shortDate(line.targetDate)}</span>}
+          </li>
+        </ol>
       )}
 
-      <section className="mt-9" aria-labelledby="line-tasks">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="line-tasks" className="text-lg font-bold">
-            {t("lines.tasksOnThisLine")}
-          </h2>
-          <Button variant="secondary" size="sm" onClick={() => setSheet("scope")}>
-            <Icon name="plus" size={16} /> {t("goal.addScope")}
-          </Button>
-        </div>
-        {tasks.length === 0 ? (
-          <p className="mt-3 text-paper-dim">{t("goal.isEmpty")}</p>
-        ) : (
-          <ol className="relative mt-4">
-            {/* The line itself, from the first stop to the terminal. */}
-            <span className="absolute bottom-7 left-[1.0625rem] top-7 w-1.5 rounded-full opacity-90" style={{ background: color }} aria-hidden />
-            {tasks.map((task) => (
-              <Stop key={task.id} task={task} color={color} today={today} arrives={planned.get(task.id)?.arrives ?? null} short={planned.get(task.id)?.short ?? 0} />
-            ))}
-            {line.targetDate && (
-              <li className="relative flex min-h-14 items-center gap-3">
-                <span className="flex w-10 shrink-0 justify-center" aria-hidden>
-                  <span className="h-6 w-6 rounded-[5px] border-4 border-night-900 bg-paper" />
-                </span>
-                <span className="min-w-0 flex-1 truncate font-bold">{line.title}</span>
-                <span className="shrink-0 text-sm text-mist">{fmt.shortDate(line.targetDate)}</span>
-              </li>
-            )}
-          </ol>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setSheet("task")}>
-            {t("lines.newTask")}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setSheet("attach")}>
-            {t("lines.attachTasks")}
-          </Button>
-          <Button variant="ghost" size="sm" className="ml-auto text-mist" onClick={() => setSheet("delete")}>
-            {t("lines.deleteLine")}
-          </Button>
-        </div>
-      </section>
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Button variant="primary" onClick={() => setSheet("scope")}>
+          {t("goal.addScope")}
+        </Button>
+        <Button variant="ghost" size="sm" className="!px-0" onClick={() => setSheet("task")}>
+          {t("lines.newTask")}
+        </Button>
+        <Button variant="ghost" size="sm" className="!px-0" onClick={() => setSheet("attach")}>
+          {t("lines.attachTasks")}
+        </Button>
+        <span className="flex-1" />
+        <Button variant="ghost" size="sm" className="!px-0" onClick={() => setSheet("edit")}>
+          {t("common.edit")}
+        </Button>
+        <Button variant="ghost" size="sm" className="!px-0 !text-signal" onClick={() => setSheet("delete")}>
+          {t("lines.deleteLine")}
+        </Button>
+      </div>
 
       <Sheet open={sheet === "scope"} onClose={() => setSheet(null)} title={t("goal.addScope")} note={line.title}>
         <AddScope
@@ -184,7 +164,7 @@ function LineDetail() {
         note={line.title}
       >
         {unattached.length === 0 ? (
-          <p className="text-sm text-mist">{t("lines.noAttach")}</p>
+          <p className="text-mist">{t("lines.noAttach")}</p>
         ) : (
           <ul className="divide-y divide-rule-soft">
             {unattached.map((task) => (
@@ -192,7 +172,7 @@ function LineDetail() {
                 key={task.id}
                 className="flex items-center justify-between gap-4 py-3"
               >
-                <span className="min-w-0 truncate text-sm text-paper-dim">
+                <span className="min-w-0 truncate ">
                   {task.title}
                 </span>
                 <Button
@@ -208,14 +188,14 @@ function LineDetail() {
         )}
         {tasks.length > 0 && (
           <>
-            <p className="eyebrow mt-8">{t("lines.onThisLine")}</p>
+            <p className="mt-8  text-mist">{t("lines.onThisLine")}</p>
             <ul className="mt-2 divide-y divide-rule-soft">
               {tasks.map((task) => (
                 <li
                   key={task.id}
                   className="flex items-center justify-between gap-4 py-3"
                 >
-                  <span className="min-w-0 truncate text-sm text-paper">
+                  <span className="min-w-0 truncate ">
                     {task.title}
                   </span>
                   <Button
@@ -261,7 +241,7 @@ function LineDetail() {
         title={t("lines.deleteQuestion")}
         note={line.title}
       >
-        <p className="text-sm text-mist">{t("lines.deleteInfo")}</p>
+        <p>{t("lines.deleteInfo")}</p>
         <div className="mt-8 flex justify-end gap-3">
           <Button variant="ghost" onClick={() => setSheet(null)}>
             {t("lines.keepIt")}
@@ -281,35 +261,28 @@ function LineDetail() {
   );
 }
 
-/** One stop on the line: tick it off here, or open it. */
-function Stop({ task, color, today, arrives, short }: { task: Task; color: string; today: DateKey; arrives: DateKey | null; short: number }) {
+/** One stop on the line: mark it here, or open it. */
+function Stop({ task, today, arrives, short, n, color }: { task: Task; today: DateKey; arrives: DateKey | null; short: number; n: number; color: string }) {
   const { t, fmt } = useI18n();
   const done = task.status === "done";
-  const partly = !done && !task.recurrence && task.remainingMinutes < task.estimatedMinutes;
-  const note = done
-    ? null
-    : task.status === "inbox"
-      ? t("tasks.needsEstimate")
-      : [fmt.duration(partly ? task.remainingMinutes : task.estimatedMinutes), short > 0 ? t("goal.unplaced") : arrives ? t("goal.onDay", { day: fmt.relativeDay(today, arrives) }) : null].filter(Boolean).join(", ");
+  const left = !task.recurrence && task.remainingMinutes < task.estimatedMinutes ? task.remainingMinutes : task.estimatedMinutes;
+  const locked = task.status === "inbox" || !!task.recurrence;
   return (
-    <li className="relative flex min-h-14 items-center gap-3">
-      <button
-        type="button"
-        disabled={task.status === "inbox" || !!task.recurrence}
-        onClick={() => (done ? reopenTask(task.id) : completeTask(task.id))}
-        aria-label={done ? t("tasks.reopen", { task: task.title }) : t("tasks.mark", { task: task.title })}
-        className="group flex h-11 w-10 shrink-0 items-center justify-center"
-      >
-        <span
-          className="flex h-7 w-7 items-center justify-center rounded-full border-4 border-night-900 text-night-950 transition-transform duration-150 group-hover:scale-110"
-          style={{ background: done ? color : "var(--color-paper)" }}
-        >
-          <Icon name="check" size={15} strokeWidth={3} className={done ? "" : "opacity-0 transition-opacity group-hover:opacity-40"} />
+    <li className="relative flex min-h-16 animate-[deal_520ms_var(--ease-glide)_both] items-center gap-1.5" style={{ animationDelay: `${Math.min(n, 12) * 45 + 150}ms` }}>
+      <span className="relative grid size-12 shrink-0 place-items-center">
+        <span className="absolute size-[22px] rounded-full bg-night-900" aria-hidden />
+        {locked ? <span className="relative size-2.5 rounded-full border" style={{ borderColor: color }} /> : <Punch done={done} color={color} onPunch={() => (done ? reopenTask(task.id) : completeTask(task.id))} label={done ? t("tasks.reopen", { task: task.title }) : t("tasks.mark", { task: task.title })} />}
+      </span>
+      <Link href={taskHref(task.id)} className={`flex min-h-14 min-w-0 flex-1 items-center justify-between gap-4 ${done ? "text-haze" : "hover:text-lamp"}`}>
+        <span className="min-w-0">
+          <span className={`block truncate text-[1.125rem] leading-snug ${done ? "line-through decoration-1" : ""}`}>{task.title}</span>
+          {!done && (short > 0 || arrives || task.status === "inbox") && (
+            <span className={`block truncate text-[0.9375rem] leading-snug ${short > 0 || task.status === "inbox" ? "text-signal" : "text-mist"}`}>
+              {task.status === "inbox" ? t("tasks.needsEstimate") : short > 0 ? t("goal.unplaced") : fmt.relativeDay(today, arrives!)}
+            </span>
+          )}
         </span>
-      </button>
-      <Link href={taskHref(task.id)} className="flex min-w-0 flex-1 flex-col py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <span className={`min-w-0 truncate ${done ? "text-mist line-through decoration-haze" : "text-paper"}`}>{task.title}</span>
-        {note && <span className={`shrink-0 text-sm ${short > 0 ? "text-signal" : "text-mist"}`}>{note}</span>}
+        {!done && left > 0 && <span className="figure shrink-0 text-[1.25rem]">{`${Math.floor(left / 60)}:${String(Math.round(left) % 60).padStart(2, "0")}`}</span>}
       </Link>
     </li>
   );
@@ -330,14 +303,3 @@ function AddScope({ onAdd }: { onAdd: (items: ReturnType<typeof parseScope>) => 
   );
 }
 
-function BackLink() {
-  const { t } = useI18n();
-  return (
-    <Link
-      href="/lines"
-      className="-ml-1 inline-flex min-h-10 items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
-    >
-      <Icon name="back" size={16} /> {t("lines.back")}
-    </Link>
-  );
-}

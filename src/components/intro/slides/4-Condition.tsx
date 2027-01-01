@@ -5,7 +5,6 @@ import { at, Bar, C, shown, size, SlideFrame, Station, Terminal, Track, useCopy,
 
 interface Copy {
   title: string;
-  body: string;
   /** The app's own question and answers. */
   ask: string;
   levels: [string, string, string];
@@ -17,8 +16,7 @@ interface Copy {
 
 const COPY: Record<Locale, Copy> = {
   ko: {
-    title: "피곤한 날에는 짧게 나눠 \n쉬운 것부터 해요",
-    body: "컨디션을 ‘흐림’으로 고르면 50분씩 하던 공부를 25분씩 나누고, 쉬운 과목을 앞에 둬요.",
+    title: "피곤한 날은 \n짧게, 쉬운 것부터",
     ask: "오늘 밤 컨디션은?",
     levels: ["흐림", "보통", "또렷"],
     math: "수학",
@@ -28,7 +26,6 @@ const COPY: Record<Locale, Copy> = {
   },
   en: {
     title: "On a tired day, \nthe plan gets lighter",
-    body: "Choose “Low” and 50-minute stretches become 25, with the easier subject in front.",
     ask: "How are you tonight?",
     levels: ["Low", "Steady", "Sharp"],
     math: "Math",
@@ -38,7 +35,6 @@ const COPY: Record<Locale, Copy> = {
   },
   ja: {
     title: "疲れた日は短く分けて、\n簡単な科目から始めます",
-    body: "調子を「低め」にすると、50分の勉強が25分ずつになり、簡単な科目が先に来ます。",
     ask: "今夜の調子は？",
     levels: ["低め", "ふつう", "冴えている"],
     math: "数学",
@@ -48,7 +44,6 @@ const COPY: Record<Locale, Copy> = {
   },
   zh: {
     title: "累的时候分成小段，\n从简单的开始",
-    body: "状态选“低迷”，50分钟会拆成25分钟一段，简单的科目排在前面。",
     ask: "今晚状态如何？",
     levels: ["低迷", "平稳", "清醒"],
     math: "数学",
@@ -62,7 +57,7 @@ const COPY: Record<Locale, Copy> = {
 export default function Condition({ active }: SlideProps) {
   const c = useCopy(COPY);
   return (
-    <SlideFrame active={active} title={c.title} body={c.body} holds={[1700, 900, 900, 7500]}>
+    <SlideFrame active={active} title={c.title} holds={[1700, 900, 900, 7500]}>
       {(scene) => <Lighter {...scene} c={c} />}
     </SlideFrame>
   );
@@ -81,21 +76,21 @@ function Lighter({ step, wide, h, c }: Scene & { c: Copy }) {
   const [x0, y0] = wide ? [28, 340] : [22, 134];
   const px = wide ? 8.5 : (h - y0 - 20) / 121;
   const p = (min: number): [number, number] => (wide ? [x0 + min * px, y0] : [x0, y0 + min * px]);
-  const b = wide ? { w: 200, h: 76, gap: 12, y: 48, font: 29, label: 25, rx: 14 } : { w: 113, h: 50, gap: 10, y: 30, font: 19, label: 18, rx: 10 };
+  const b = wide ? { w: 200, h: 76, gap: 12, y: 48, font: 29, label: 25, rx: 3 } : { w: 113, h: 50, gap: 10, y: 30, font: 19, label: 18, rx: 3 };
   const chosen = step >= 2 ? 0 : 1;
   const light = step >= 3;
   const place = (h: (typeof HALVES)[number]) => at(...p(light ? h.to : h.from), 1300, { delay: light && h.subject === "math" ? 150 : 0 });
   const [ex, ey] = p(wide ? 124 : 121);
   return (
     <>
-      <text x={0} y={wide ? 22 : 15} fontSize={b.label} fontWeight={600} fill={C.dim}>
+      <text x={0} y={wide ? 22 : 15} fontSize={b.label} fontWeight={400} fill={C.dim}>
         {c.ask}
       </text>
       {c.levels.map((l, i) => (
         <g key={l} style={at(i * (b.w + b.gap), b.y, 0)}>
           <g style={{ transform: step === 1 && i === 0 ? "scale(0.95)" : "none", transformOrigin: `${b.w / 2}px ${b.h / 2}px`, transition: "transform 250ms ease" }}>
-            <rect width={b.w} height={b.h} rx={b.rx} fill={i === chosen ? C.paper : C.field} style={{ transition: "fill 250ms ease" }} />
-            <text x={b.w / 2} y={b.h / 2 + b.font * 0.36} textAnchor="middle" fontSize={b.font} fontWeight={700} fill={i === chosen ? C.deep : C.dim} style={{ transition: "fill 250ms ease" }}>
+            <rect width={b.w} height={b.h} rx={b.rx} fill="transparent" stroke={i === chosen ? "#d8b988" : C.track} strokeWidth={1} style={{ transition: "stroke 250ms ease" }} />
+            <text x={b.w / 2} y={b.h / 2 + b.font * 0.36} textAnchor="middle" fontSize={b.font} fontWeight={400} fill={i === chosen ? C.paper : C.mist} style={{ transition: "fill 250ms ease" }}>
               {l}
             </text>
           </g>
@@ -103,7 +98,7 @@ function Lighter({ step, wide, h, c }: Scene & { c: Copy }) {
       ))}
       {/* The fingertip. */}
       <g style={at(b.w / 2 + (wide ? 46 : 26) + (step >= 1 ? 0 : 60), b.y + b.h - (wide ? 14 : 8) + (step >= 1 ? 0 : 40), 600)}>
-        <circle r={wide ? 24 : 16} fill={C.paper} fillOpacity={0.55} stroke={C.deep} strokeOpacity={0.35} strokeWidth={2} style={shown(step === 1, 0, 250)} />
+        <circle r={wide ? 24 : 16} fill={C.paper} fillOpacity={0.3} style={shown(step === 1, 0, 250)} />
       </g>
 
       <Track wide={wide} x={x0} y={y0} length={(wide ? 124 : 121) * px} />
@@ -118,7 +113,7 @@ function Lighter({ step, wide, h, c }: Scene & { c: Copy }) {
         <g key={i} style={place(h)}>
           <g style={shown(h.first || light, 500)}>
             <Station wide={wide} />
-            <text x={wide ? -s.station : s.station + 14} y={wide ? -s.above : 8} fontSize={s.name} fontWeight={700} fill={C.paper}>
+            <text x={wide ? -s.station : s.station + 14} y={wide ? -s.above : 8} fontSize={s.name} fontWeight={400} fill={C.paper}>
               {c[h.subject]}
             </text>
             <text x={wide ? -s.station : s.station + 14} y={wide ? s.below : 32} fontSize={s.note} fontWeight={500} fill={light ? C.paper : C.mist}>

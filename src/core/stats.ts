@@ -9,16 +9,23 @@ export interface JourneySummary {
   journey: Journey;
   stations: StudySession[];
   focusedMinutes: number;
+  /** The night's work: what was planned at boarding, or more when work was added on the way. */
   plannedMinutes: number;
+  /** How much of it got done. */
+  completedWork: number;
   stationsCompleted: number;
   stationsTotal: number;
   departure: string | null;
   arrival: string | null;
   /** Positive = arrived later than planned, negative = ahead of schedule. */
   delayMinutes: number;
+  /** completedWork / plannedMinutes, 0..1. Exactly 1 only when all of it is done. */
   completionRate: number;
   taskIds: string[];
 }
+
+/** A share that is not quite everything never reads as 100%. */
+const shareOf = (part: number, whole: number) => (whole <= 0 ? 0 : part >= whole ? 1 : Math.min(0.99, part / whole));
 
 export function summarizeJourney(data: NocturneData, journey: Journey): JourneySummary {
   const stations = data.sessions
@@ -33,22 +40,34 @@ export function summarizeJourney(data: NocturneData, journey: Journey): JourneyS
     arrival && journey.plannedArrival
       ? Math.round((new Date(arrival).getTime() - new Date(journey.plannedArrival).getTime()) / 60_000)
       : 0;
-  // Stopping early is not "ahead of schedule": only a finished route gains time.
-  const routeFinished = stations.every((s) => s.status === "done") && stations.length >= journey.stationsPlanned;
-  const delay = rawDelay < 0 && !routeFinished ? 0 : rawDelay;
-  const plannedMinutes = journey.plannedMinutes || stations.reduce((sum, s) => sum + s.workMinutes, 0);
-  const completedWork = done.reduce((sum, s) => sum + s.creditedMinutes, 0);
+  const sumOf = (list: StudySession[], f: (s: StudySession) => number) => list.reduce((a, s) => a + f(s), 0);
+  // Work that was on the route and not reached (a station the traveller skipped on purpose is not).
+  const left = data.sessions.filter(
+    (s) => s.date === journey.date && (s.status === "planned" || s.status === "active" || (s.status === "skipped" && s.endedBy === "unreached")),
+  );
+  const work = sumOf(done, (s) => (s.status === "done" ? s.workMinutes : s.creditedMinutes));
+  // Finishing a whole task covers its later stations too, which then left the route.
+  const ahead = sumOf(done, (s) => (s.endedBy === "early-all" ? Math.max(0, s.creditedMinutes - s.workMinutes) : 0));
+  const leftWork = sumOf(left, (s) => s.workMinutes);
+  const plannedMinutes = Math.max(journey.plannedMinutes, work + leftWork);
+  const completedWork = Math.min(work + ahead, plannedMinutes - leftWork);
+  const completionRate = shareOf(completedWork, plannedMinutes);
+  const finished = completionRate === 1;
+  const stationsCompleted = finished ? done.length : done.filter((s) => s.status === "done").length;
+  const stationsTotal = finished ? done.length : Math.max(journey.stationsPlanned, done.length + left.length);
   return {
     journey,
     stations,
     focusedMinutes,
     plannedMinutes,
-    stationsCompleted: stations.filter((s) => s.status === "done").length,
-    stationsTotal: Math.max(journey.stationsPlanned, stations.length),
+    completedWork,
+    stationsCompleted,
+    stationsTotal,
     departure,
     arrival,
-    delayMinutes: delay,
-    completionRate: plannedMinutes > 0 ? Math.min(1, completedWork / plannedMinutes) : 0,
+    // Stopping early is not "ahead of schedule": only a finished route gains time.
+    delayMinutes: rawDelay < 0 && !finished ? 0 : rawDelay,
+    completionRate,
     taskIds: [...new Set(stations.map((s) => s.taskId))],
   };
 }
@@ -68,10 +87,16 @@ export function focusByDay(sessions: StudySession[], today: DateKey, days = 7): 
   return out;
 }
 
+/** Days the long view of the archive looks back over. */
+export const ARCHIVE_DAYS = 28;
+
 export interface ArchiveStats {
+  /** The last 7 days including today, and the 7 before. */
   weekFocused: number;
   previousWeekFocused: number;
+  // Everything below covers the last 28 days.
   stationsCompleted: number;
+  /** Share of the planned work that got done, over the nights with a ticket: what their tickets say, together. */
   completionRate: number;
   estimatedMinutes: number;
   actualMinutes: number;
@@ -84,20 +109,21 @@ export interface ArchiveStats {
 }
 
 export function archiveStats(data: NocturneData, today: DateKey): ArchiveStats {
-  const past = data.sessions.filter((s) => diffDays(s.date, today) >= 0 && diffDays(s.date, today) < 28);
+  const within = (date: DateKey) => diffDays(date, today) >= 0 && diffDays(date, today) < ARCHIVE_DAYS;
+  const past = data.sessions.filter((s) => within(s.date));
   const week = past.filter((s) => diffDays(s.date, today) < 7);
   const prevWeek = past.filter((s) => diffDays(s.date, today) >= 7 && diffDays(s.date, today) < 14);
   const sum = (list: StudySession[]) => list.filter(closed).reduce((a, s) => a + s.completedMinutes, 0);
 
-  // Stations that were on a past route: finished, cut short, skipped, or left behind.
-  const considered = past.filter((s) => s.date < today || closed(s) || s.status === "skipped");
-  const done = considered.filter((s) => s.status === "done");
   const finished = past.filter((s) => s.status === "done");
   const estimated = finished.reduce((a, s) => a + s.workMinutes, 0);
   const actual = finished.reduce((a, s) => a + s.completedMinutes, 0);
 
-  const journeys = data.journeys.filter((j) => diffDays(j.date, today) < 28 && j.startedAt);
-  const delays = journeys.map((j) => summarizeJourney(data, j).delayMinutes);
+  const ticketed = new Set(data.tickets.map((t) => t.journeyId));
+  const nights = data.journeys.filter((j) => within(j.date) && j.startedAt).map((j) => summarizeJourney(data, j));
+  // A night still under way has no completion or delay yet.
+  const collected = nights.filter((n) => ticketed.has(n.journey.id));
+  const sumOf = (f: (n: JourneySummary) => number) => collected.reduce((a, n) => a + f(n), 0);
 
   const hours = new Map<number, { minutes: number; done: number; total: number }>();
   for (const s of past.filter((x) => closed(x) && x.actualStart)) {
@@ -110,18 +136,18 @@ export function archiveStats(data: NocturneData, today: DateKey): ArchiveStats {
   }
 
   const focusMix: Record<FocusLevel, number> = { low: 0, steady: 0, sharp: 0 };
-  for (const j of journeys) for (const f of j.focusLog) focusMix[f.level] += 1;
+  for (const n of collected) for (const f of n.journey.focusLog) focusMix[f.level] += 1;
 
   return {
     weekFocused: sum(week),
     previousWeekFocused: sum(prevWeek),
-    stationsCompleted: week.filter((s) => s.status === "done").length,
-    completionRate: considered.length ? done.length / considered.length : 0,
+    stationsCompleted: nights.reduce((a, n) => a + n.stationsCompleted, 0),
+    completionRate: shareOf(sumOf((n) => n.completedWork), sumOf((n) => n.plannedMinutes)),
     estimatedMinutes: estimated,
     actualMinutes: actual,
     estimateRatio: estimated ? actual / estimated : 1,
-    averageDelay: delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : 0,
-    routeChanges: journeys.reduce((a, j) => a + j.routeChanges, 0),
+    averageDelay: collected.length ? Math.round(sumOf((n) => n.delayMinutes) / collected.length) : 0,
+    routeChanges: sumOf((n) => n.journey.routeChanges),
     byHour: [...hours.entries()]
       .map(([hour, h]) => ({ hour, minutes: h.minutes, completion: h.total ? h.done / h.total : 0 }))
       .sort((a, b) => a.hour - b.hour),
@@ -187,8 +213,9 @@ function endpoints(stations: StudySession[]): { from: string; to: string } {
 export function ticketFace(data: NocturneData, journey: Journey): TicketFace {
   const s = summarizeJourney(data, journey);
   const id = ticketIdentity(journey.date, journey.platform);
+  const everyStation = s.stationsCompleted >= s.stationsTotal;
   const status: TicketFace["status"] =
-    s.completionRate >= 0.9 ? "ROUTE COMPLETE" : s.completionRate >= 0.5 ? "PARTIAL ROUTE" : "SHORT JOURNEY";
+    s.completionRate === 1 || (everyStation && s.completionRate >= 0.9) ? "ROUTE COMPLETE" : s.completionRate >= 0.5 ? "PARTIAL ROUTE" : "SHORT JOURNEY";
   return {
     kind: "journey",
     serial: id.serial,

@@ -13,9 +13,8 @@ import { saveGoalDraft } from "@/lib/goal-draft";
 import { useHydrated } from "@/lib/hooks";
 import type { LandingCopy } from "./copy";
 
-const LINE = "#4fb3e8";
 /** Days shown one by one before the rest are counted. */
-const SHOWN = 7;
+const SHOWN = 5;
 
 interface Day {
   date: DateKey;
@@ -54,7 +53,7 @@ function plan(scope: string, days: number, hours: number, today: DateKey) {
   return { list, short, target, count: items.length };
 }
 
-/** The front page's first screen: a working planner, not a picture of one. */
+/** A working planner, not a picture of one. */
 export function Planner({ c }: { c: LandingCopy }) {
   const { fmt, locale } = useI18n("ko");
   const router = useRouter();
@@ -77,59 +76,51 @@ export function Planner({ c }: { c: LandingCopy }) {
   }
 
   return (
-    <div className="grid overflow-hidden rounded-2xl bg-night-850 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div className="p-5 sm:p-8">
+    <div className="mt-12 grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-24">
+      <div>
         <label className="block">
-          <span className="font-semibold">{c.scope}</span>
-          <textarea className="field mt-2 min-h-40 resize-none text-[1.0625rem] leading-relaxed" value={scope} onChange={(e) => setTyped(e.target.value)} spellCheck={false} />
+          <span className="text-[0.9375rem] text-mist">{c.scope}</span>
+          <textarea className="field mt-2 min-h-36 resize-none text-[1.125rem] leading-relaxed" value={scope} onChange={(e) => setTyped(e.target.value)} spellCheck={false} />
         </label>
         <Slider label={c.days} value={days} min={3} max={40} onChange={setDays} text={c.daysValue.replace("{n}", String(days))} />
         <Slider label={c.hours} value={hours} min={0.5} max={5} step={0.5} onChange={setHours} text={fmt.duration(hours * 60)} />
-        <button type="button" onClick={start} disabled={result.count === 0} className={buttonClass("primary", "lg", "mt-8 w-full")}>
-          {c.keepPlan}
-        </button>
-        <p className="mt-3 text-center text-[0.9375rem] text-mist">{c.free}</p>
       </div>
 
-      <div className="bg-night-800 p-5 sm:p-8" aria-live="polite" lang={locale}>
-        {result.count === 0 ? (
-          <p className="text-lg text-paper-dim">{c.resultEmpty}</p>
-        ) : (
-          <div className={ready ? "" : "invisible"}>
-            <p className={`text-[1.75rem] font-extrabold leading-tight tracking-[-0.025em] sm:text-4xl ${result.short > 0 ? "text-signal" : ""}`}>
-              {result.short > 0 ? c.resultShort.replace("{min}", fmt.duration(result.short)) : last ? c.resultOk.replace("{date}", fmt.shortDate(last.date)) : ""}
+      <div className={ready ? "" : "invisible"} aria-live="polite" lang={locale}>
+        {result.count > 0 && (
+          <>
+            <p className={`text-[clamp(2.25rem,5vw,3.75rem)] font-extralight leading-none tracking-[-0.02em] ${result.short > 0 ? "text-signal" : "text-lamp"}`}>
+              {result.short > 0 ? c.short.replace("{min}", fmt.duration(result.short)) : last ? c.arrives.replace("{date}", fmt.shortDate(last.date)) : ""}
             </p>
-            <p className="mt-1.5 text-paper-dim">{result.short > 0 ? c.resultShortNote : c.resultOkNote.replace("{n}", String(early))}</p>
-            <ol className="relative mt-7">
-              <span className="absolute bottom-6 left-[0.5625rem] top-3 w-1.5 rounded-full" style={{ background: LINE }} aria-hidden />
+            {result.short === 0 && <p className="mt-3 text-paper-dim">{early > 0 ? c.early.replace("{n}", String(early)) : c.sameDay}</p>}
+            <ol className="relative mt-10">
+              <span className="absolute bottom-7 left-[4px] top-7 w-px bg-lamp/60" aria-hidden />
               {head.map((d) => (
-                <li key={d.date} className="relative flex gap-4 pb-3.5">
-                  <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full border-[5px] border-night-800 bg-paper" aria-hidden />
-                  <span className="w-[5.5rem] shrink-0 text-[0.9375rem] leading-7 text-mist">{fmt.relativeDay(today, d.date)}</span>
-                  <span className="min-w-0 flex-1 leading-7">
+                <li key={d.date} className="relative grid grid-cols-[9px_5rem_minmax(0,1fr)] gap-x-4 border-b border-rule-soft py-3.5">
+                  <span className="mt-2 size-[9px] rounded-full border border-lamp bg-night-950" aria-hidden />
+                  <span className="truncate text-mist">{fmt.relativeDay(today, d.date)}</span>
+                  <span>
                     {d.items.map((i, k) => (
                       <span key={k} className="flex justify-between gap-3">
                         <span className="truncate">{i.title}</span>
-                        <span className="shrink-0 text-[0.9375rem] tabular text-paper-dim">{fmt.duration(i.minutes)}</span>
+                        <span className="figure shrink-0 text-[1.125rem]">{`${Math.floor(i.minutes / 60)}:${String(i.minutes % 60).padStart(2, "0")}`}</span>
                       </span>
                     ))}
                   </span>
                 </li>
               ))}
-              {hidden > 0 && (
-                <li className="relative flex gap-4 pb-3.5">
-                  <span className="mt-1.5 h-4 w-6 shrink-0" aria-hidden />
-                  <span className="leading-7 text-mist">{c.moreDays.replace("{n}", String(hidden))}</span>
-                </li>
-              )}
-              <li className="relative flex items-center gap-4">
-                <span className="h-6 w-6 shrink-0 rounded-[6px] border-[5px] border-night-800 bg-lamp" aria-hidden />
-                <span className="w-[5.5rem] shrink-0 text-[0.9375rem] text-mist">{fmt.shortDate(result.target)}</span>
-                <span className="font-bold">{c.examDay}</span>
+              {hidden > 0 && <li className="border-b border-rule-soft py-3.5 pl-[25px] text-mist">{c.more.replace("{n}", String(hidden))}</li>}
+              <li className="relative grid grid-cols-[9px_5rem_minmax(0,1fr)] items-center gap-x-4 py-4">
+                <span className="h-px w-[9px] bg-[#ffe9c2] shadow-[0_0_12px_2px_rgb(255_206_136/0.7)]" aria-hidden />
+                <span className="text-mist">{fmt.shortDate(result.target)}</span>
+                <span>{c.exam}</span>
               </li>
             </ol>
-          </div>
+          </>
         )}
+        <button type="button" onClick={start} disabled={result.count === 0} className={buttonClass("primary", "lg", "mt-8")}>
+          {c.keep}
+        </button>
       </div>
     </div>
   );
@@ -137,10 +128,10 @@ export function Planner({ c }: { c: LandingCopy }) {
 
 function Slider({ label, value, text, onChange, ...range }: { label: string; value: number; text: string; min: number; max: number; step?: number; onChange: (v: number) => void }) {
   return (
-    <label className="mt-6 block">
+    <label className="mt-9 block">
       <span className="flex items-baseline justify-between">
-        <span className="font-semibold">{label}</span>
-        <span className="text-lg font-bold tabular">{text}</span>
+        <span className="text-[0.9375rem] text-mist">{label}</span>
+        <span className="text-[1.5rem] font-light">{text}</span>
       </span>
       <input type="range" className="rail mt-1" value={value} onChange={(e) => onChange(Number(e.target.value))} aria-valuetext={text} {...range} />
     </label>

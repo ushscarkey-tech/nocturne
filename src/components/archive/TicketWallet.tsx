@@ -28,6 +28,7 @@ const PEEK = 13;
 const PEEK_DEPTH = 3;
 /** How much of each card shows when the deck is spread out. */
 const STRIP = 58;
+const ARROW = "grid size-11 place-items-center rounded-full text-mist transition-colors hover:text-paper disabled:opacity-25";
 const MOTION = "transform 650ms var(--ease-glide), opacity 550ms var(--ease-glide)";
 
 const prefersReducedMotion = () =>
@@ -37,7 +38,7 @@ const prefersReducedMotion = () =>
  * The Archive's ticket wallet: one page per month, swiped sideways, each
  * holding that month's tickets as a small deck.
  */
-export function TicketWallet({ months }: { months: WalletMonth[] }) {
+export function TicketWallet({ months, onMonth }: { months: WalletMonth[]; onMonth?: (i: number) => void }) {
   const { t } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -52,10 +53,11 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
       const i = Math.max(0, Math.min(months.length - 1, Math.round(el.scrollLeft / el.clientWidth)));
       if (i !== active) {
         setActive(i);
+        onMonth?.(i);
         setSpread(false);
       }
     });
-  }, [active, months.length]);
+  }, [active, months.length, onMonth]);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
@@ -80,32 +82,16 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
   const count = current.tickets.length;
 
   return (
-    <section aria-roledescription="carousel" aria-label={t("archive.walletLabel")} className="mt-7">
-      {/* Month label and pointer controls. */}
+    <section aria-roledescription="carousel" aria-label={t("archive.walletLabel")} className="min-w-0">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => go(active - 1)}
-          disabled={active === 0}
-          aria-label={t("archive.newerMonth")}
-          className="-ml-3 flex h-11 w-11 items-center justify-center rounded-lg text-mist transition-opacity duration-150 hover:text-paper disabled:opacity-25"
-        >
-          <Icon name="back" size={18} />
+        <button type="button" onClick={() => go(active - 1)} disabled={active === 0} aria-label={t("archive.newerMonth")} className={ARROW}>
+          <Icon name="back" size={20} />
         </button>
-        <div className="min-w-0 text-center" aria-live="polite">
-          <p className="truncate font-display text-xl leading-tight">{current.label}</p>
-          <p className="mt-0.5 tabular text-sm text-mist">
-            {count === 1 ? t("archive.ticketCountOne") : t("archive.ticketCount", { n: count })}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => go(active + 1)}
-          disabled={active === months.length - 1}
-          aria-label={t("archive.olderMonth")}
-          className="-mr-3 flex h-11 w-11 items-center justify-center rounded-lg text-mist transition-opacity duration-150 hover:text-paper disabled:opacity-25"
-        >
-          <Icon name="chevron" size={18} />
+        <p className="min-w-0 truncate text-center text-[1.25rem] font-light" aria-live="polite">
+          {current.label}
+        </p>
+        <button type="button" onClick={() => go(active + 1)} disabled={active === months.length - 1} aria-label={t("archive.olderMonth")} className={ARROW}>
+          <Icon name="chevron" size={20} />
         </button>
       </div>
 
@@ -135,40 +121,13 @@ export function TicketWallet({ months }: { months: WalletMonth[] }) {
         ))}
       </div>
 
-      {months.length > 1 && (
-        <div className="-mt-4 flex items-center justify-center gap-2">
-          {months.length <= 10 ? (
-            months.map((m, i) => (
-              <button
-                key={m.key}
-                type="button"
-                onClick={() => go(i)}
-                aria-label={t("archive.showMonth", { month: m.label })}
-                aria-current={i === active ? "true" : undefined}
-                className="flex h-6 w-5 items-center justify-center"
-              >
-                <span
-                  className={`block h-1.5 rounded-full transition-all duration-150 ease-[var(--ease-glide)] ${
-                    i === active ? "w-4 bg-paper-dim/80" : "w-1.5 bg-haze/60"
-                  }`}
-                />
-              </button>
-            ))
-          ) : (
-            <span className="tabular text-sm text-mist">
-              {active + 1} / {months.length}
-            </span>
-          )}
-        </div>
-      )}
-
       {count > 1 && (
-        <div className="mt-1 flex justify-center">
+        <div className="-mt-3 flex justify-center">
           <button
             type="button"
             onClick={() => setSpread((s) => !s)}
             aria-expanded={spread}
-            className="h-10 px-4 tabular text-sm text-mist transition-colors duration-150 hover:text-paper"
+            className="min-h-11 px-4 text-[0.9375rem] text-mist transition-colors hover:text-paper"
           >
             {spread ? t("archive.stackTickets") : t("archive.spreadTickets")}
           </button>
@@ -193,19 +152,18 @@ function Deck({ tickets, live, spread }: { tickets: WalletTicket[]; live: boolea
 
   const cycle = () => setOrder((o) => [...o.slice(1), o[0]]);
 
-  const place = (d: number, hue: number): CSSProperties => {
-    const tilt = hue - 0.5;
+  const place = (d: number): CSSProperties => {
     if (spread) {
       // Oldest at the top, the current top card at the bottom, fully visible.
       const row = n - 1 - d;
       return {
-        transform: `translateY(${row * STRIP - PEEK * PEEK_DEPTH}px) rotate(${tilt * 0.6}deg)`,
+        transform: `translateY(${row * STRIP - PEEK * PEEK_DEPTH}px)`,
         opacity: 1,
       };
     }
     const depth = Math.min(d, PEEK_DEPTH);
     return {
-      transform: `translateY(${-depth * PEEK}px) scale(${1 - depth * 0.035}) rotate(${d === 0 ? tilt * 0.8 : tilt * 3.2}deg)`,
+      transform: `translateY(${-depth * PEEK}px) scale(${1 - depth * 0.035})`,
       opacity: d > PEEK_DEPTH ? 0 : 1 - depth * 0.06,
     };
   };
@@ -233,8 +191,8 @@ function Deck({ tickets, live, spread }: { tickets: WalletTicket[]; live: boolea
               aria-label={t("archive.openTicket", { date: ticket.date })}
               aria-hidden={!interactive}
               tabIndex={interactive ? 0 : -1}
-              className={`col-start-1 row-start-1 block origin-top rounded-[0.6rem] ${interactive ? "" : "pointer-events-none"}`}
-              style={{ ...place(d, ticket.face.hueShift), zIndex: n - d, transition: MOTION }}
+              className={`col-start-1 row-start-1 block origin-top rounded-[4px] ${interactive ? "" : "pointer-events-none"}`}
+              style={{ ...place(d), zIndex: n - d, transition: MOTION }}
             >
               <Ticket face={ticket.face} style={ticket.style} size="sm" />
             </Link>
@@ -247,7 +205,7 @@ function Deck({ tickets, live, spread }: { tickets: WalletTicket[]; live: boolea
           type="button"
           onClick={cycle}
           aria-label={t("archive.nextTicket")}
-          className="absolute inset-x-3 top-0 z-[999] rounded-t-[0.6rem]"
+          className="absolute inset-x-3 top-0 z-[999] rounded-t-[4px]"
           style={{ height: PEEK * PEEK_DEPTH + 6 }}
         />
       )}

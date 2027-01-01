@@ -15,17 +15,16 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
     <div>
       <section aria-labelledby="week-title">
         <div className="flex items-baseline justify-between">
-          <h3 id="week-title" className="eyebrow">
+          <h3 id="week-title" className="text-base text-lamp">
             {t("archive.thisWeek")}
           </h3>
           {change !== null && Number.isFinite(change) && (
-            <span className="tabular text-sm text-mist">
+            <span className="text-[0.9375rem] text-mist">
               {t("archive.vsLastWeek", { change: `${change >= 0 ? "+" : ""}${Math.round(change * 100)}` })}
             </span>
           )}
         </div>
-        <p className="mt-3 tabular text-4xl font-bold">{fmt.duration(stats.weekFocused)}</p>
-        <p className="text-[0.9375rem] text-mist">{t("archive.focused")}</p>
+        <p className="mt-2 text-[2.5rem] font-extralight leading-tight">{fmt.duration(stats.weekFocused)}</p>
 
         <div
           className="mt-8 flex h-32 items-end gap-3"
@@ -36,26 +35,26 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
             <div key={d.date} className="flex h-full flex-1 flex-col items-center gap-2">
               <div className="flex h-24 w-full items-end justify-center">
                 <div
-                  className={`w-full max-w-7 rounded-t-sm ${d.date === today ? "bg-paper" : "bg-rule"}`}
+                  className={`w-full max-w-9 origin-bottom animate-[draw-up_700ms_var(--ease-glide)_both] rounded-t-[3px] ${d.date === today ? "bg-[linear-gradient(#ffe2b0,#c98f4c)]" : "bg-[linear-gradient(rgb(216_185_136/0.55),rgb(216_185_136/0.16))]"}`}
                   style={{ height: `${Math.max(2, (d.minutes / maxDay) * 100)}%` }}
                   title={fmt.duration(d.minutes)}
                 />
               </div>
-              <span className={`tabular text-sm ${d.date === today ? "font-semibold text-paper" : "text-mist"}`}>
-                {fmt.weekday(d.date).slice(0, 2)}
+              <span className={`text-[0.875rem] ${d.date === today ? "text-paper" : "text-mist"}`}>
+                {fmt.weekday(d.date).slice(0, 3)}
               </span>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="mt-12 border-t border-rule-soft pt-10" aria-labelledby="patterns-title">
-        <h3 id="patterns-title" className="eyebrow">
+      <section className="mt-10 border-t border-rule-soft pt-8" aria-labelledby="patterns-title">
+        <h3 id="patterns-title" className="text-base text-lamp">
           {t("archive.lastFourWeeks")}
         </h3>
         <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-7 sm:grid-cols-3">
-          <Metric label={t("archive.completionRate")} value={`${Math.round(stats.completionRate * 100)}%`} note={t("archive.completionRateNote")} />
-          <Metric label={t("archive.stationsCompleted")} value={String(stats.stationsCompleted)} note={t("archive.stationsCompletedNote")} />
+          <Metric label={t("archive.completionRate")} value={`${Math.round(stats.completionRate * 100)}%`} />
+          <Metric label={t("archive.stationsCompleted")} value={String(stats.stationsCompleted)} />
           <Metric
             label={t("archive.estimatedVsActual")}
             value={`${fmt.duration(stats.estimatedMinutes)} / ${fmt.duration(stats.actualMinutes)}`}
@@ -72,7 +71,7 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
             value={Math.abs(stats.averageDelay) < 3 ? t("archive.onTime") : fmt.duration(Math.abs(stats.averageDelay))}
             note={stats.averageDelay >= 3 ? t("archive.laterThanPlanned") : stats.averageDelay <= -3 ? t("archive.aheadOfSchedule") : t("archive.arrivals")}
           />
-          <Metric label={t("archive.routeChanges")} value={String(stats.routeChanges)} note={t("archive.routeChangesNote")} />
+          <Metric label={t("archive.routeChanges")} value={String(stats.routeChanges)} />
           <Metric label={t("archive.signal")} value={`${stats.focusMix.sharp} / ${stats.focusMix.steady} / ${stats.focusMix.low}`} note={t("archive.signalNote")} />
         </dl>
       </section>
@@ -82,12 +81,12 @@ export function ArchiveStatistics({ stats, week, today }: { stats: ArchiveStats;
   );
 }
 
-function Metric({ label, value, note }: { label: string; value: string; note: string }) {
+function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div>
-      <dt className="eyebrow text-sm">{label}</dt>
-      <dd className="mt-1.5 tabular text-lg font-semibold text-paper">{value}</dd>
-      <dd className="mt-0.5 text-sm text-mist">{note}</dd>
+      <dt className="text-[0.9375rem] text-mist">{label}</dt>
+      <dd className="mt-0.5 text-[1.25rem] font-light text-paper">{value}</dd>
+      {note && <dd className="mt-0.5 text-[0.875rem] text-mist">{note}</dd>}
     </div>
   );
 }

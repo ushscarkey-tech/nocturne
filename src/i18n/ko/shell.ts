@@ -5,7 +5,6 @@ const shell: Partial<Record<keyof typeof source, string>> = {
   "shell.tasks": "할 일",
   "shell.lines": "목표",
   "shell.archive": "기록",
-  "shell.settings": "설정",
   "shell.signalLost": "불러오지 못했어요",
   "shell.preparingRoute": "오늘 계획을 불러오는 중",
   "shell.notSaved": "저장하지 못했어요. {error}",

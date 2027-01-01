@@ -29,16 +29,15 @@ export function GlossarySheet() {
 
   return (
     <Sheet open={open} onClose={hide} title={t("scene.glossary")}>
-      <p className="text-[0.9375rem] leading-relaxed text-mist">{t("scene.glossaryIntro")}</p>
-      <dl className="mt-6 space-y-5">
+      <dl className="divide-y divide-rule-soft">
         {TERMS.map((id) => (
           <div
             key={id}
             ref={id === term ? focused : undefined}
-            className={`border-l pl-4 transition-colors duration-150 ${id === term ? "border-lamp" : "border-rule"}`}
+            className="grid grid-cols-[6rem_1fr] gap-4 py-3.5"
           >
-            <dt className={`text-[0.95rem] ${id === term ? "text-paper" : "text-paper-dim"}`}>{t(`scene.term.${id}` as MessageKey)}</dt>
-            <dd className="mt-1 text-[0.9375rem] leading-relaxed text-mist">{t(`scene.term.${id}Desc` as MessageKey)}</dd>
+            <dt className={`${id === term ? "text-lamp" : ""}`}>{t(`scene.term.${id}` as MessageKey)}</dt>
+            <dd className="text-[0.9375rem] leading-relaxed text-paper-dim">{t(`scene.term.${id}Desc` as MessageKey)}</dd>
           </div>
         ))}
       </dl>

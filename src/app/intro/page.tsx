@@ -101,13 +101,13 @@ export default function IntroPage() {
     >
       {/* Top: the name, the language, a way out from any slide. */}
       <header className="relative z-10 mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between px-5 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-8 md:pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <p className="text-lg font-extrabold tracking-tight">Nocturne</p>
+        <p className="font-sign text-[0.9375rem] font-light tracking-[0.34em]">NOCTURNE</p>
         <div className="-mr-3 flex items-center gap-1">
           <select
             value={locale}
             onChange={(e) => setLang(e.target.value as Locale)}
             aria-label={l.language}
-            className="h-11 rounded-lg bg-transparent px-2 text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
+            className="h-11 bg-transparent px-2 text-right text-[0.9375rem] text-paper-dim hover:text-paper [&>option]:bg-night-800"
           >
             {LOCALES.map((x) => (
               <option key={x.id} value={x.id}>
@@ -115,7 +115,7 @@ export default function IntroPage() {
               </option>
             ))}
           </select>
-          <button type="button" onClick={start} className="h-11 rounded-lg px-3 text-[0.9375rem] font-semibold text-paper hover:bg-night-800">
+          <button type="button" onClick={start} className="h-11 px-3 text-[0.9375rem] text-paper hover:text-lamp">
             {l.skip}
           </button>
         </div>
@@ -152,15 +152,15 @@ export default function IntroPage() {
             type="button"
             onClick={() => go(index - 1)}
             disabled={index === 0}
-            className="-ml-2 grid size-12 shrink-0 place-items-center rounded-lg text-paper-dim transition-colors hover:bg-night-800 hover:text-paper disabled:pointer-events-none disabled:opacity-30"
+            className="-ml-2 grid size-12 shrink-0 place-items-center text-paper-dim transition-colors hover:text-paper disabled:pointer-events-none disabled:opacity-30"
             aria-label={l.prev}
           >
             <Icon name="back" size={24} />
           </button>
           {/* The deck as a line of stations, out of the tab order (the arrows and keys move the deck) but named for screen readers. */}
           <div className="relative h-11 min-w-0 flex-1 md:max-w-sm" role="group" aria-label={l.slides}>
-            <span className="absolute inset-x-3 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-night-700" aria-hidden>
-              <span className="block h-full rounded-full bg-moss-light transition-[width] duration-500" style={{ width: `${(index / (TOTAL - 1)) * 100}%` }} />
+            <span className="absolute inset-x-3 top-1/2 h-px bg-rule" aria-hidden>
+              <span className="block h-full bg-lamp transition-[width] duration-700" style={{ width: `${(index / (TOTAL - 1)) * 100}%` }} />
             </span>
             <div className="relative flex h-full justify-between">
               {Array.from({ length: TOTAL }, (_, i) => (
@@ -175,15 +175,13 @@ export default function IntroPage() {
                 >
                   <span
                     aria-hidden
-                    className={`block border-[3px] transition-[width,height,background-color,border-color] duration-300 ${i === TOTAL - 1 ? "rounded-[5px]" : "rounded-full"} ${
-                      i === index ? "size-5 border-night-900 bg-paper" : i < index ? "size-3.5 border-moss-light bg-moss-light" : "size-3.5 border-haze bg-night-900"
-                    }`}
+                    className={`block transition-[width,height,background-color,box-shadow] duration-500 ${i === index ? "h-[3px] w-6 rounded-full bg-[#ffe9c2] shadow-[0_0_14px_2px_rgb(255_206_136/0.6)]" : `size-[9px] rounded-full border bg-night-900 ${i < index ? "border-lamp" : "border-haze"}`}`}
                   />
                 </button>
               ))}
             </div>
           </div>
-          <p className="hidden flex-1 text-right text-sm text-mist lg:block">{l.keys}</p>
+          <p className="hidden flex-1 text-right text-[0.9375rem] text-mist lg:block">{l.keys}</p>
           {/* On the last slide the thing to press is Start. */}
           <Button variant="primary" className={`!h-12 md:ml-auto lg:ml-0 ${last ? "invisible" : ""}`} onClick={() => go(index + 1)}>
             {l.next}

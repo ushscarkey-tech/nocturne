@@ -5,12 +5,12 @@
  */
 import * as engine from "./journey";
 import { newId } from "./ids";
-import { schedulingProfile } from "./learning";
+import { schedulingProfile, type FocusProfile } from "./learning";
 import { planToday, renumberDay } from "./planner";
 import { availabilityForDate, MIN_USEFUL_MINUTES, stopsOf } from "./availability";
 import { activeSession, remainingSeconds, spanOf, upcomingOn } from "./sessions";
-import { atMinutes, DAY_START_MINUTES, isHM, minutesFrom, parseHM, serviceDate } from "./time";
-import type { FocusLevel, NocturneData, ReplanReason, RouteChange, Task } from "./types";
+import { addDays, atMinutes, DAY_START_MINUTES, isHM, minutesFrom, parseHM, serviceDate } from "./time";
+import type { DateKey, FocusLevel, NocturneData, ReplanReason, RouteChange, Step, StudySession, Task } from "./types";
 
 export interface OpResult {
   data: NocturneData;
@@ -32,6 +32,7 @@ export interface TaskDraft {
   lineId: string | null;
   /** Set when the traveller chose a calibrated estimate over their own. */
   userEstimatedMinutes?: number | null;
+  steps?: Step[];
 }
 
 export type TaskPatch = Partial<TaskDraft> & { remainingMinutes?: number };
@@ -46,14 +47,54 @@ export function recordChange(data: NocturneData, change: RouteChange | null): No
   return { ...data, journeys: data.journeys.map((j) => (j.id === journey.id ? updated : j)) };
 }
 
-type ReplanOptions = { mode?: "reoptimize" | "retime"; order?: string[]; focus?: FocusLevel };
+/** Last day work for a goal may be due: the day before it, or today when that has gone. */
+export function lastDayBefore(target: DateKey, today: DateKey): DateKey {
+  const last = addDays(target, -1);
+  return last < today ? today : last;
+}
+
+/**
+ * Work on a dated goal is due before the goal. A task without a deadline, or
+ * with one after the day, would leave the goal "on track" with work the plan
+ * never has to finish in time. Returns the same data when nothing is off.
+ */
+export function alignDeadlines(data: NocturneData, today: DateKey): NocturneData {
+  const targets = new Map(data.lines.filter((l) => l.targetDate && l.targetDate >= today).map((l) => [l.id, l.targetDate!]));
+  if (targets.size === 0) return data;
+  let changed = false;
+  const tasks = data.tasks.map((t) => {
+    const target = t.lineId ? targets.get(t.lineId) : undefined;
+    if (!target || t.recurrence || t.status === "done" || t.status === "archived") return t;
+    if (t.deadline !== null && t.deadline <= target) return t;
+    changed = true;
+    return { ...t, deadline: lastDayBefore(target, today) };
+  });
+  return changed ? { ...data, tasks } : data;
+}
+
+/** The running station stands for no more work than its task still needs (it was shortened, or done elsewhere). */
+function fitRunning(data: NocturneData): NocturneData {
+  const s = activeSession(data.sessions);
+  const t = s && data.tasks.find((x) => x.id === s.taskId);
+  if (!s || !t || t.recurrence || t.status !== "active" || s.workMinutes <= t.remainingMinutes) return data;
+  return { ...data, sessions: data.sessions.map((x) => (x.id === s.id ? { ...x, workMinutes: t.remainingMinutes } : x)) };
+}
+
+type ReplanOptions = {
+  mode?: "reoptimize" | "retime";
+  order?: string[];
+  focus?: FocusLevel;
+  /** The learned pattern, when the caller re-plans many times over and already has it. */
+  focusProfile?: FocusProfile | null;
+};
 
 /**
  * Rebuild or retime tonight's future stations. Once the night has ended the
  * route stays as it was, unless the traveller changes their tasks or
  * Service Time while there is time left: then the line reopens if work fits.
  */
-export function replan(data: NocturneData, reason: ReplanReason, now: Date, opts: ReplanOptions = {}): OpResult {
+export function replan(input: NocturneData, reason: ReplanReason, now: Date, opts: ReplanOptions = {}): OpResult {
+  const data = fitRunning(alignDeadlines(input, serviceDate(now)));
   const journey = engine.journeyFor(data, serviceDate(now));
   if (journey?.phase === "final") return (reason === "task-change" && reopen(data, now, opts)) || { data, change: null };
   const startFrom = journey?.phase === "stop" && journey.stopEndsAt ? new Date(journey.stopEndsAt) : undefined;
@@ -67,7 +108,7 @@ export function replan(data: NocturneData, reason: ReplanReason, now: Date, opts
       windows: data.windows,
       sessions: data.sessions,
       userId: data.profile.id,
-      focusProfile: schedulingProfile(data, now),
+      focusProfile: opts.focusProfile !== undefined ? opts.focusProfile : schedulingProfile(data, now),
       stops: stopsOf(data.profile),
     },
     {
@@ -88,7 +129,7 @@ export function replan(data: NocturneData, reason: ReplanReason, now: Date, opts
     next = { ...next, journeys: next.journeys.map((j) => (j.id === journey.id ? updated : j)) };
   }
   next = recordChange(next, result.change);
-  return { data: next, change: result.change };
+  return { data: engine.settlePhase(next, now), change: result.change };
 }
 
 /** The ended night with its line open again for boarding, or null when nothing fits in the time left. */
@@ -102,10 +143,14 @@ function reopen(data: NocturneData, now: Date, opts: ReplanOptions): OpResult | 
   return upcomingOn(result.data.sessions, date).length > 0 ? result : null;
 }
 
-/** Settle stale journeys and make sure tonight has a route. */
+/**
+ * Settle stale journeys and make sure tonight has a route that can still be
+ * ridden. Returns the same data when there is nothing to do, so it can be
+ * called every minute.
+ */
 export function ensureDay(data: NocturneData, now: Date): NocturneData {
   const today = serviceDate(now);
-  let next = engine.settleStale(data, now);
+  let next = freshSteps(alignDeadlines(engine.settleStale(data, now), today), today);
   const hasToday = next.sessions.some((s) => s.date === today) || engine.journeyFor(next, today);
   if (!hasToday) {
     const planned = planToday(
@@ -120,9 +165,30 @@ export function ensureDay(data: NocturneData, now: Date): NocturneData {
       },
       { now, focus: "steady", mode: "reoptimize", reason: "initial" },
     );
-    next = { ...next, sessions: planned.sessions };
+    // An evening with nothing to ride is left alone, so a call that plans nothing changes nothing.
+    if (planned.sessions.some((s) => s.date === today)) next = { ...next, sessions: planned.sessions };
+  } else if (overbooked(next, today)) {
+    next = replan(next, "initial", now).data;
   }
-  return next;
+  return engine.settlePhase(engine.freshen(next, now), now);
+}
+
+/** Tonight's route holds work that is no longer there (finished on another device, or in another time zone's evening). */
+function overbooked(data: NocturneData, today: DateKey): boolean {
+  const planned = new Map<string, number>();
+  for (const s of upcomingOn(data.sessions, today)) planned.set(s.taskId, (planned.get(s.taskId) ?? 0) + s.workMinutes);
+  const tasks = new Map(data.tasks.map((t) => [t.id, t]));
+  return [...planned].some(([id, work]) => {
+    const t = tasks.get(id);
+    return !t || t.status !== "active" || (!t.recurrence && work > t.remainingMinutes);
+  });
+}
+
+/** A repeating task's checklist starts over on a new night. */
+function freshSteps(data: NocturneData, today: DateKey): NocturneData {
+  const stale = (t: Task) => !!t.recurrence && !!t.steps?.some((s) => s.done) && serviceDate(new Date(t.updatedAt)) < today;
+  if (!data.tasks.some(stale)) return data;
+  return { ...data, tasks: data.tasks.map((t) => (stale(t) ? { ...t, steps: t.steps!.map((s) => ({ ...s, done: false })) } : t)) };
 }
 
 const PLANNING_FIELDS: (keyof Task)[] = [
@@ -162,37 +228,120 @@ export function addTask(data: NocturneData, draft: TaskDraft, now: Date): OpResu
     updatedAt: at,
     completedAt: null,
   };
-  const next: NocturneData = { ...data, tasks: [...data.tasks, task] };
-  if (task.status !== "active") return { data: next, change: null, task };
-  return { ...replan(next, "task-change", now), task };
+  // Firestore refuses a key that is present but undefined.
+  if (!task.steps?.length) delete task.steps;
+  const next = alignDeadlines({ ...data, tasks: [...data.tasks, task] }, serviceDate(now));
+  const result = task.status === "active" ? replan(next, "task-change", now) : { data: next, change: null };
+  return { ...result, task: result.data.tasks.find((t) => t.id === task.id)! };
+}
+
+/**
+ * Minutes left after an edit. A repeating task has its full length each time;
+ * otherwise work already done stays done, and never more is left than the whole.
+ */
+function remainingAfter(before: Task, merged: Task, patch: TaskPatch): number {
+  if (merged.status === "done") return 0;
+  const whole = merged.estimatedMinutes;
+  if (merged.recurrence || before.recurrence) return whole;
+  const done = before.estimatedMinutes - before.remainingMinutes;
+  const left = patch.remainingMinutes ?? (patch.estimatedMinutes !== undefined ? whole - done : before.remainingMinutes);
+  return Math.min(whole, Math.max(0, left));
+}
+
+/** The station with a new length, from the same start. */
+function lengthOf(s: StudySession, minutes: number): StudySession {
+  return { ...s, plannedMinutes: minutes, workMinutes: minutes, plannedEnd: iso(new Date(new Date(s.plannedStart).getTime() + minutes * 60_000)) };
 }
 
 export function editTask(data: NocturneData, id: string, patch: TaskPatch, now: Date): OpResult {
   const before = data.tasks.find((t) => t.id === id);
-  if (!before) return { data, change: null };
-  const merged = { ...before, ...patch };
-  // Keep completed work when the estimate changes.
-  if (patch.estimatedMinutes !== undefined && patch.remainingMinutes === undefined && !before.recurrence) {
-    const done = before.estimatedMinutes - before.remainingMinutes;
-    merged.remainingMinutes = Math.max(0, patch.estimatedMinutes - done);
-  }
+  if (!before || before.status === "archived") return { data, change: null };
+  const merged: Task = { ...before, ...patch };
+  merged.remainingMinutes = remainingAfter(before, merged, patch);
   if (merged.status !== "done") merged.status = statusFor(merged);
+  const running = activeSession(data.sessions)?.taskId === id;
   if (merged.status === "active" && merged.remainingMinutes <= 0 && !merged.recurrence) {
+    if (running) {
+      // The rest of it was done elsewhere: its station closes as well.
+      const asEdited = { ...merged, remainingMinutes: before.remainingMinutes, title: merged.title.trim(), updatedAt: iso(now) };
+      return finishTask({ ...data, tasks: data.tasks.map((t) => (t.id === id ? asEdited : t)) }, id, now);
+    }
     merged.status = "done";
     merged.completedAt = iso(now);
   }
+  // Without an estimate there is nothing to ride: bank what was ridden, then edit.
+  if (running && merged.status === "inbox") return editTask(engine.bankActive(data, now, "ended"), id, patch, now);
   const after: Task = { ...merged, title: merged.title.trim(), updatedAt: iso(now) };
-  const next: NocturneData = { ...data, tasks: data.tasks.map((t) => (t.id === id ? after : t)) };
-  if (!affectsPlan(before, after)) return { data: next, change: null };
+  const tooLong = (s: StudySession) =>
+    !!after.recurrence && after.estimatedMinutes < before.estimatedMinutes && s.taskId === id && s.status === "planned" && s.locked && s.workMinutes > after.estimatedMinutes;
+  // A repeating task made shorter takes its pinned station along; the others are rebuilt anyway.
+  const sessions = data.sessions.some(tooLong) ? data.sessions.map((s) => (tooLong(s) ? lengthOf(s, after.estimatedMinutes) : s)) : data.sessions;
+  const next: NocturneData = { ...data, sessions, tasks: data.tasks.map((t) => (t.id === id ? after : t)) };
+  if (!affectsPlan(before, after)) return { data: alignDeadlines(next, serviceDate(now)), change: null };
   return replan(next, "task-change", now);
 }
 
+/** The whole task is finished; a repeating one stops repeating. */
 export function finishTask(data: NocturneData, id: string, now: Date): OpResult {
+  const t = data.tasks.find((x) => x.id === id);
+  if (!t || t.status === "archived" || t.status === "done") return { data, change: null };
   // Completing the task that's running closes its station as well.
-  if (activeSession(data.sessions)?.taskId === id) return engine.finishEarly(data, now, true);
+  const running = activeSession(data.sessions)?.taskId === id;
+  if (running && !t.recurrence) return engine.finishEarly(data, now, true);
+  const closed = running ? engine.finishEarly(data, now, true) : null;
   const at = iso(now);
-  const tasks = data.tasks.map((t) => (t.id === id ? { ...t, status: "done" as const, remainingMinutes: 0, completedAt: at, updatedAt: at } : t));
-  return replan({ ...data, tasks }, "task-change", now);
+  const from = closed?.data ?? data;
+  const tasks = from.tasks.map((x) => (x.id === id ? { ...x, status: "done" as const, remainingMinutes: 0, completedAt: at, updatedAt: at } : x));
+  const result = replan({ ...from, tasks }, "task-change", now);
+  return { data: result.data, change: closed?.change ?? result.change };
+}
+
+/** What a task reopened with nothing left on it gets, until the traveller says otherwise. */
+const REOPENED_MINUTES = 30;
+
+/** Put a finished task back: with its whole length when it repeats, otherwise with a bit of time to finish it. */
+export function reopenTask(data: NocturneData, id: string, now: Date): OpResult {
+  const t = data.tasks.find((x) => x.id === id);
+  if (!t || t.status !== "done") return { data, change: null };
+  const remaining = t.recurrence ? t.estimatedMinutes : Math.min(t.estimatedMinutes, Math.max(t.remainingMinutes, REOPENED_MINUTES));
+  const open: Task = { ...t, status: statusFor(t), remainingMinutes: remaining, completedAt: null, updatedAt: iso(now) };
+  return replan({ ...data, tasks: data.tasks.map((x) => (x.id === id ? open : x)) }, "task-change", now);
+}
+
+// ---------------------------------------------------------------------------
+// Steps (a checklist inside a task; no effect on minutes or the route)
+// ---------------------------------------------------------------------------
+
+function editSteps(data: NocturneData, taskId: string, now: Date, fn: (steps: Step[]) => Step[]): NocturneData {
+  const task = data.tasks.find((t) => t.id === taskId);
+  if (!task || task.status === "archived") return data;
+  const before = task.steps ?? [];
+  const steps = fn(before);
+  if (steps === before) return data;
+  // An emptied list is kept as [] so the cloud row is cleared, not left as it was.
+  return { ...data, tasks: data.tasks.map((t) => (t.id === taskId ? { ...t, steps, updatedAt: iso(now) } : t)) };
+}
+
+const patchStep = (steps: Step[], id: string, patch: (s: Step) => Partial<Step>) =>
+  steps.some((s) => s.id === id) ? steps.map((s) => (s.id === id ? { ...s, ...patch(s) } : s)) : steps;
+
+export function addStep(data: NocturneData, taskId: string, title: string, now: Date): NocturneData {
+  const name = title.trim();
+  return name ? editSteps(data, taskId, now, (steps) => [...steps, { id: newId(), title: name, done: false }]) : data;
+}
+
+export function toggleStep(data: NocturneData, taskId: string, stepId: string, now: Date): NocturneData {
+  return editSteps(data, taskId, now, (steps) => patchStep(steps, stepId, (s) => ({ done: !s.done })));
+}
+
+/** Rename a step; an empty name leaves it as it was. */
+export function renameStep(data: NocturneData, taskId: string, stepId: string, title: string, now: Date): NocturneData {
+  const name = title.trim();
+  return name ? editSteps(data, taskId, now, (steps) => patchStep(steps, stepId, () => ({ title: name }))) : data;
+}
+
+export function removeStep(data: NocturneData, taskId: string, stepId: string, now: Date): NocturneData {
+  return editSteps(data, taskId, now, (steps) => (steps.some((s) => s.id === stepId) ? steps.filter((s) => s.id !== stepId) : steps));
 }
 
 /** Progress done outside Nocturne (partial completion). */
@@ -242,4 +391,19 @@ export function moveStation(data: NocturneData, id: string, hhmm: string, now: D
   const sessions = data.sessions.map((x) => (x.id === id ? { ...x, plannedStart: iso(start), plannedEnd: iso(end), locked: true } : x));
   const moved = { ...data, sessions: renumberDay(sessions, s.date) };
   return { ...replan(moved, "edit", now, { mode: "retime" }), problem: null };
+}
+
+/** Make a station on the route longer or shorter, within what its task still needs. */
+export function resizeStation(data: NocturneData, id: string, delta: number, now: Date): OpResult {
+  const s = data.sessions.find((x) => x.id === id);
+  const task = data.tasks.find((t) => t.id === s?.taskId);
+  if (!s || !task || s.status !== "planned") return { data, change: null };
+  const others = data.sessions
+    .filter((x) => x.taskId === task.id && x.id !== id && (x.status === "planned" || x.status === "active") && x.date === s.date)
+    .reduce((a, x) => a + x.workMinutes, 0);
+  const left = (task.recurrence ? task.estimatedMinutes * 2 : task.remainingMinutes) - others;
+  const minutes = Math.max(Math.min(10, left), Math.min(left, s.plannedMinutes + delta));
+  if (minutes <= 0 || minutes === s.plannedMinutes) return { data, change: null };
+  const sessions = data.sessions.map((x) => (x.id === id ? lengthOf(x, minutes) : x));
+  return replan({ ...data, sessions }, "edit", now, { mode: "retime" });
 }

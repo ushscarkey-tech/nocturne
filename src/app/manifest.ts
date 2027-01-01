@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: `${BASE}/`,
     name: "Nocturne",
     short_name: "Nocturne",
-    description: "A study planner that tells you the day you'll finish.",
+    description: "A night-train study planner.",
     start_url: `${BASE}/tonight/`,
     scope: `${BASE}/`,
     display: "standalone",

@@ -28,6 +28,16 @@ export interface RouteMemo {
   lines: string[];
 }
 
+/** The last completed or deleted task, and how things were before it. Kept in memory only. */
+export interface Undo {
+  kind: "complete" | "delete";
+  taskId: string;
+  title: string;
+  at: string;
+  before: NocturneData;
+  routeMemo: RouteMemo | null;
+}
+
 /** Saved data that couldn't be read. Nothing was overwritten; the traveller chooses what happens. */
 export interface Recovery {
   /** The unreadable text, offered as a download. */
@@ -47,6 +57,8 @@ interface StoreState {
   data: NocturneData | null;
   notice: Notice | null;
   routeMemo: RouteMemo | null;
+  /** What `undoLast()` would take back; null when nothing can be undone. Any other change clears it. */
+  undo: Undo | null;
   syncError: string | null;
   saving: boolean;
 }
@@ -59,6 +71,11 @@ interface StoreActions {
   recover(recovery: Recovery): void;
   /** Replace the dataset, persist the diff and optionally announce a route change. */
   commit(next: NocturneData, change?: RouteChange | null): void;
+  /** Like `commit`, and remember how to take it back. */
+  commitUndoable(next: NocturneData, change: RouteChange | null, what: Pick<Undo, "kind" | "taskId" | "title">): void;
+  /** Take back the last completed or deleted task. False when there is nothing to undo. */
+  undoLast(): boolean;
+  clearUndo(): void;
   /**
    * Take data written elsewhere (another tab). Changes this tab hasn't saved
    * yet are replayed on top; `null` means the data was cleared there.
@@ -89,13 +106,14 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
   data: null,
   notice: null,
   routeMemo: null,
+  undo: null,
   syncError: null,
   saving: false,
 
   begin(mode, repo) {
     epoch += 1;
     saved = null;
-    set({ status: "loading", mode, repo, error: null, recovery: null, data: null });
+    set({ status: "loading", mode, repo, error: null, recovery: null, data: null, undo: null });
   },
 
   ready(data) {
@@ -115,7 +133,7 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
   commit(next, change) {
     const { data: prev, repo } = get();
     if (!prev || prev === next) return;
-    set({ data: next });
+    set({ data: next, undo: null });
     if (change) {
       const date = serviceDate(new Date(change.at));
       const before = routeOf(prev.sessions, date).filter((x) => x.status === "planned" || x.status === "active");
@@ -132,6 +150,25 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
     if (repo) flush();
   },
 
+  commitUndoable(next, change, what) {
+    const { data: before, routeMemo } = get();
+    if (!before || before === next) return;
+    get().commit(next, change);
+    set({ undo: { ...what, at: new Date().toISOString(), before, routeMemo } });
+  },
+
+  undoLast() {
+    const { undo } = get();
+    if (!undo) return false;
+    get().commit(undo.before);
+    set({ routeMemo: undo.routeMemo, notice: null });
+    return true;
+  },
+
+  clearUndo() {
+    if (get().undo) set({ undo: null });
+  },
+
   adopt(theirs) {
     const { data, status } = get();
     if (status !== "ready" || !data) return;
@@ -142,9 +179,9 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
     const unsaved = saved && data !== saved ? diffData(saved, data) : null;
     saved = theirs;
     if (unsaved && !isEmptyChange(unsaved)) {
-      set({ data: applyChanges(theirs, unsaved) });
+      set({ data: applyChanges(theirs, unsaved), undo: null });
       flush();
-    } else set({ data: theirs });
+    } else set({ data: theirs, undo: null });
   },
 
   retrySync() {
@@ -157,7 +194,7 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
     queue = run.catch(() => {});
     await run;
     saved = next;
-    set({ data: next, syncError: null });
+    set({ data: next, syncError: null, undo: null });
   },
 
   notify(notice) {
@@ -171,7 +208,7 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
   reset() {
     epoch += 1;
     saved = null;
-    set({ status: "idle", error: null, recovery: null, mode: null, repo: null, data: null, notice: null, routeMemo: null, syncError: null });
+    set({ status: "idle", error: null, recovery: null, mode: null, repo: null, data: null, notice: null, routeMemo: null, undo: null, syncError: null });
   },
 }));
 
@@ -198,7 +235,8 @@ function flush() {
         // Another tab wrote first: show the combined result, keeping anything newer from here.
         const current = useStore.getState().data ?? next;
         saved = stored;
-        useStore.setState({ data: current === next ? stored : applyChanges(stored, diffData(next, current)) });
+        // The state to go back to no longer covers the other tab's edits.
+        useStore.setState({ data: current === next ? stored : applyChanges(stored, diffData(next, current)), undo: null });
       } else saved = next;
       useStore.setState({ syncError: null });
     } catch (e) {

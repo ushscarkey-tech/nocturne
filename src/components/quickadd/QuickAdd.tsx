@@ -8,7 +8,7 @@ import { parseQuickAdd, type ParsedTask, type QuickField } from "@/core/quickadd
 import { addDays, serviceDate } from "@/core/time";
 import type { Level, Recurrence } from "@/core/types";
 import { Button } from "@/components/ui/Button";
-import { MinutesInput, Toggle } from "@/components/ui/controls";
+import { Chip, MinutesInput, Toggle } from "@/components/ui/controls";
 import { Sheet } from "@/components/ui/Sheet";
 import { feelPreset, useFeelStep } from "./FeelSheet";
 import { TaskForm, draftFrom } from "@/components/tasks/TaskForm";
@@ -276,18 +276,16 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
         ref={inputRef}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={t("quickadd.placeholder")}
+        placeholder={t("quickadd.example")}
         enterKeyHint="done"
         autoComplete="off"
         className="field text-lg"
         aria-label={t("quickadd.placeholder")}
       />
-      {!parsed && <p className="-mt-3 text-sm text-mist">{t("quickadd.example")}</p>}
 
       {parsed && (
         <div>
           <div className="border-b border-rule-soft pb-3">
-            <p className="eyebrow">{t("quickadd.task")}</p>
             {editing === "title" ? (
               <input
                 className="field text-base"
@@ -298,7 +296,7 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
                 aria-label={t("quickadd.task")}
               />
             ) : (
-              <button type="button" onClick={() => setEditing("title")} className="mt-1 block w-full break-words text-left text-lg text-paper">
+              <button type="button" onClick={() => setEditing("title")} className="block w-full break-words text-left font-display text-[1.625rem] leading-tight text-paper">
                 {v.title}
                 {unsure.has("title") && <UnsureMark label={t("quickadd.check")} />}
               </button>
@@ -314,14 +312,14 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
                   className="flex min-h-11 w-full items-center justify-between gap-4 text-left"
                 >
                   <dt className="text-[0.9375rem] text-mist">{r.label}</dt>
-                  <dd className={`text-right text-[0.9375rem] ${r.value === t("quickadd.notSet") ? "text-mist" : "text-paper"}`}>
+                  <dd className={`text-right text-[1.0625rem] ${r.value === t("quickadd.notSet") ? "text-mist" : "text-paper"}`}>
                     {r.value}
                     {unsure.has(r.field) && <UnsureMark label={t("quickadd.check")} />}
                   </dd>
                 </button>
                 {editing === r.field && <div className="animate-rise pb-3 pt-1">{r.editor}</div>}
                 {r.field === "estimate" && calibration && v.estimatedMinutes && (
-                  <div className="mb-2 animate-rise rounded-lg bg-night-700 px-4 py-3">
+                  <div className="mb-2 animate-rise border-l border-lamp pl-3">
                     <p className="text-[0.9375rem] text-paper-dim">
                       {calibration.ratio > 1
                         ? t("quickadd.calibrationLonger", { task: calibration.example })
@@ -352,7 +350,7 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
               </div>
             ))}
           </dl>
-          <div className="mt-2 flex gap-4 text-sm text-mist">
+          <div className="mt-2 flex gap-5 text-[0.9375rem] text-mist">
             {(hiddenCount > 0 || showAll) && (
               <button type="button" className="min-h-9 hover:text-paper" onClick={() => setShowAll(!showAll)}>
                 {showAll ? t("quickadd.fewer") : `${t("quickadd.more")} · ${hiddenCount}`}
@@ -365,9 +363,8 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
         </div>
       )}
 
-      {parsed && !v.estimatedMinutes && <p className="text-sm text-mist">{t("quickadd.inboxHint")}</p>}
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" disabled={!parsed}>
+        <Button type="submit" variant="primary" size="lg" disabled={!parsed}>
           {parsed && !v.estimatedMinutes ? t("quickadd.confirmInbox") : t("quickadd.confirm")}
         </Button>
       </div>
@@ -375,19 +372,6 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
   );
 }
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`min-h-9 rounded-lg border px-3 text-sm transition-colors ${active ? "border-transparent bg-paper font-medium text-night-950" : "border-transparent bg-night-700 text-paper-dim hover:text-paper"}`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function UnsureMark({ label }: { label: string }) {
-  return <span className="ml-2 rounded bg-lamp px-1.5 py-0.5 align-middle text-xs font-semibold text-night-950">{label}</span>;
+  return <span className="ml-2 rounded bg-[#e9b73f] px-1.5 py-0.5 align-middle font-sans text-xs font-bold text-ink">{label}</span>;
 }

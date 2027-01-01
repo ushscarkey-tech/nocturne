@@ -1,0 +1,396 @@
+import { FRAG, VERT } from "./shader";
+
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+export interface Weather {
+  rain: number;
+  moon: number;
+  tunnel: number;
+}
+
+const CRUISE = 13; // m/s as it feels from the seat, not a speedometer
+const ACCEL = 0.55;
+const BRAKE = 95; // metres
+/** A platform reaches this far before and after the seat. */
+const BEFORE = 30;
+const AFTER = 44;
+
+type Uniforms = Record<string, WebGLUniformLocation | null>;
+
+/**
+ * One pane for the whole app. The canvas outlives the screens that show it,
+ * so stepping from the home screen into a ride never cuts the view.
+ */
+class WindowEngine {
+  canvas: HTMLCanvasElement | null = null;
+  failed = false;
+  private gl: WebGL2RenderingContext | null = null;
+  private u: Uniforms = {};
+  private tex: Record<string, WebGLTexture> = {};
+  private loaded = new Set<string>();
+  private raf = 0;
+  private last = 0;
+  private time = 20;
+  private dist = 0;
+  private speed = 0;
+  private running = false;
+  private brakeTo: number | null = null;
+  private plat: [number, number, number, number] = [-BEFORE, AFTER, -1e6, -1e6];
+  private fog = 1;
+  private fogTo = 1;
+  private breath = 0;
+  private breathTo = 0;
+  private w: Weather = { rain: 1, moon: 0, tunnel: 0 };
+  private wTo: Weather = { rain: 1, moon: 0, tunnel: 0 };
+  private strokes: HTMLCanvasElement | null = null;
+  private mask: HTMLCanvasElement | null = null;
+  private maskDirty = true;
+  private stroked = 0;
+  private reduced = false;
+  private users = 0;
+
+  /** Put the pane into an element; the element decides where it is and how big. */
+  attach(host: HTMLElement, reduced: boolean) {
+    this.reduced = reduced;
+    if (!this.canvas) this.init();
+    if (this.canvas) {
+      host.appendChild(this.canvas);
+      this.users++;
+      this.start();
+    }
+    return () => {
+      this.users--;
+      if (this.canvas?.parentElement === host) host.removeChild(this.canvas);
+      if (this.users <= 0) this.stop();
+    };
+  }
+
+  resize(cssW: number, cssH: number) {
+    if (!this.canvas || !this.gl || cssW < 2 || cssH < 2) return;
+    const k = Math.min(window.devicePixelRatio || 1, cssW > 900 ? 1.25 : 1.75);
+    const W = Math.round(cssW * k);
+    const H = Math.round(cssH * k);
+    if (this.canvas.width === W && this.canvas.height === H) return;
+    this.canvas.width = W;
+    this.canvas.height = H;
+    for (const c of [this.strokes, this.mask]) {
+      if (!c) continue;
+      c.width = Math.min(1100, W);
+      c.height = Math.round((c.width * H) / W);
+    }
+    this.maskDirty = true;
+    this.draw();
+  }
+
+  setFog(v: number, now = false) {
+    this.fogTo = v;
+    if (now || this.reduced) this.fog = v;
+    this.kick();
+  }
+
+  /** 0: the whole pane is misted. 1: only where someone breathed on it to write. */
+  setBreath(v: number) {
+    this.breathTo = v;
+    if (this.reduced) this.breath = v;
+    this.kick();
+  }
+
+  setWeather(w: Partial<Weather>, now = false) {
+    this.wTo = { ...this.wTo, ...w };
+    if (now || this.reduced) this.w = { ...this.wTo };
+    this.kick();
+  }
+
+  /** A fingertip on the pane, in 0..1 of its width and height. */
+  touch(x0: number, y0: number, x1: number, y1: number) {
+    const c = this.strokes;
+    const g = c?.getContext("2d");
+    if (!c || !g) return;
+    g.strokeStyle = "#fff";
+    g.lineCap = "round";
+    g.lineWidth = c.width * 0.05;
+    g.filter = `blur(${c.width * 0.004}px)`;
+    g.beginPath();
+    g.moveTo(x0 * c.width, y0 * c.height);
+    g.lineTo(x1 * c.width, y1 * c.height + 0.01);
+    g.stroke();
+    this.stroked = this.time;
+    this.maskDirty = true;
+    this.kick();
+  }
+
+  /** Standing at a platform, as if it had always been there. */
+  stand() {
+    if (this.brakeTo !== null || (this.running && this.speed > 0.5)) return;
+    this.running = false;
+    this.speed = 0;
+    this.dist = 0;
+    this.plat = [-BEFORE, AFTER, -1e6, -1e6];
+    this.kick();
+  }
+
+  /** Away from the platform. `already` skips the slow start (opening a ride under way). */
+  run(already = false) {
+    this.brakeTo = null;
+    if (this.running) return;
+    this.running = true;
+    if (already && this.speed < CRUISE * 0.5) {
+      this.speed = this.reduced ? 0 : CRUISE;
+      this.dist = 400 + (Date.now() / 1000) % 4000;
+      this.plat = [-1e6, -1e6, -1e6, -1e6];
+    }
+    this.kick();
+  }
+
+  /** Paused out on the line: roll to a stand wherever we are. */
+  hold() {
+    if (this.brakeTo !== null) return;
+    this.running = false;
+    this.kick();
+  }
+
+  /** Brake into the next platform and stand there. */
+  arrive() {
+    if (this.brakeTo !== null) return;
+    if (!this.running) return this.stand();
+    this.running = false;
+    if (this.speed < 1 || this.reduced) {
+      this.speed = 0;
+      this.dist = 0;
+      this.plat = [-BEFORE, AFTER, -1e6, -1e6];
+      return;
+    }
+    this.brakeTo = this.dist + BRAKE;
+    this.plat = [this.plat[0], this.plat[1], this.brakeTo - AFTER, this.brakeTo + BEFORE + 20];
+  }
+
+  /** Draws are only scheduled while something is on screen. */
+  private kick() {
+    if (this.reduced && this.canvas?.isConnected) requestAnimationFrame(() => this.settle());
+  }
+
+  private settle() {
+    this.draw();
+  }
+
+  private start() {
+    if (this.raf || this.reduced) {
+      if (this.reduced) this.settle();
+      return;
+    }
+    this.last = performance.now();
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop);
+      if (document.hidden) {
+        this.last = now;
+        return;
+      }
+      // Thirty frames a second is plenty for a window, and half the heat.
+      if (now - this.last < 31) return;
+      const dt = Math.min(0.1, (now - this.last) / 1000);
+      this.last = now;
+      this.step(dt);
+      this.draw();
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  private stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  private step(dt: number) {
+    this.time += dt;
+    const ease = (a: number, b: number, k: number) => a + (b - a) * Math.min(1, dt * k);
+    this.fog = ease(this.fog, this.fogTo, 0.9);
+    this.breath = ease(this.breath, this.breathTo, 0.45);
+    for (const k of ["rain", "moon", "tunnel"] as const) this.w[k] = ease(this.w[k], this.wTo[k], 0.7);
+    if (this.brakeTo !== null) {
+      const left = this.brakeTo - this.dist;
+      if (left < 0.02) {
+        this.dist = 0;
+        this.speed = 0;
+        this.brakeTo = null;
+        this.plat = [-AFTER, BEFORE + 20, -1e6, -1e6];
+      } else {
+        this.speed = Math.min(this.speed, Math.max(0.12, Math.sqrt((2 * left * CRUISE * CRUISE) / (2 * BRAKE))));
+      }
+    } else if (this.running) {
+      this.speed = Math.min(CRUISE, this.speed + dt * ACCEL * (0.35 + Math.min(1, this.speed / 2)));
+    } else if (this.speed > 0) {
+      this.speed = Math.max(0, this.speed - dt * (0.6 + this.speed * 0.35));
+    }
+    this.dist += this.speed * dt;
+    if (this.stroked && Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) {
+      const g = this.strokes!.getContext("2d")!;
+      g.filter = "none";
+      g.globalCompositeOperation = "destination-out";
+      g.fillStyle = "rgba(0,0,0,0.035)";
+      g.fillRect(0, 0, this.strokes!.width, this.strokes!.height);
+      g.globalCompositeOperation = "source-over";
+      if (this.time - this.stroked > 45) {
+        g.clearRect(0, 0, this.strokes!.width, this.strokes!.height);
+        this.stroked = 0;
+      }
+      this.maskDirty = true;
+    }
+  }
+
+  private composeMask() {
+    const m = this.mask;
+    const g = m?.getContext("2d");
+    if (!m || !g || !this.strokes) return;
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, m.width, m.height);
+    g.drawImage(this.strokes, 0, 0);
+  }
+
+  private draw() {
+    const gl = this.gl;
+    const c = this.canvas;
+    if (!gl || !c || !c.width || gl.isContextLost()) return;
+    if (this.maskDirty && this.mask) {
+      this.composeMask();
+      gl.activeTexture(gl.TEXTURE0 + 5);
+      gl.bindTexture(gl.TEXTURE_2D, this.tex.mask);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.mask);
+      this.maskDirty = false;
+    }
+    const s = skyNow(skySpan);
+    gl.viewport(0, 0, c.width, c.height);
+    gl.uniform2f(this.u.uRes, c.width, c.height);
+    gl.uniform1f(this.u.uTime, this.time % 900);
+    gl.uniform1f(this.u.uDist, this.dist);
+    gl.uniform1f(this.u.uSpeed, this.speed);
+    gl.uniform1f(this.u.uFog, this.fog);
+    gl.uniform1f(this.u.uBreath, this.breath);
+    gl.uniform1f(this.u.uRain, this.w.rain * (1 - 0.7 * this.w.tunnel));
+    gl.uniform1f(this.u.uMoon, this.w.moon);
+    gl.uniform1f(this.u.uTunnel, this.w.tunnel);
+    gl.uniform1f(this.u.uReflect, 0.16 + 0.22 * this.w.tunnel);
+    gl.uniform3fv(this.u.uZenith, s[0]);
+    gl.uniform3fv(this.u.uHorizon, s[1]);
+    gl.uniform4f(this.u.uPlat, ...this.plat);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private init() {
+    const c = document.createElement("canvas");
+    c.className = "block h-full w-full";
+    c.setAttribute("aria-hidden", "true");
+    const gl = c.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "low-power" });
+    if (!gl) {
+      this.failed = true;
+      return;
+    }
+    const build = () => {
+      const sh = (type: number, src: string) => {
+        const s = gl.createShader(type)!;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const p = gl.createProgram()!;
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+        this.failed = true;
+        return;
+      }
+      gl.useProgram(p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const at = gl.getAttribLocation(p, "p");
+      gl.enableVertexAttribArray(at);
+      gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+      for (const n of ["uRes", "uTime", "uDist", "uSpeed", "uFog", "uRain", "uMoon", "uTunnel", "uReflect", "uBreath", "uZenith", "uHorizon", "uPlat"]) this.u[n] = gl.getUniformLocation(p, n);
+      const units: [string, string, string][] = [
+        ["far", "uFar", "x_far"],
+        ["mid", "uMid", "x_mid"],
+        ["near", "uNear", "x_near"],
+        ["platform", "uPlatform", "x_platform"],
+        ["refl", "uRefl", "refl"],
+        ["mask", "uMask", ""],
+      ];
+      units.forEach(([name, uniform, file], i) => {
+        const t = gl.createTexture()!;
+        this.tex[name] = t;
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, file === "x_platform" ? 255 : 0]));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, name === "mask" || name === "refl" ? gl.CLAMP_TO_EDGE : gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.uniform1i(gl.getUniformLocation(p, uniform), i);
+        if (file) this.load(name, `${BASE}/scene/${file}.webp`, i);
+      });
+      this.maskDirty = true;
+    };
+    c.addEventListener("webglcontextlost", (e) => e.preventDefault());
+    c.addEventListener("webglcontextrestored", build);
+    this.gl = gl;
+    this.canvas = c;
+    this.strokes = document.createElement("canvas");
+    this.mask = document.createElement("canvas");
+    build();
+  }
+
+  private load(name: string, src: string, unit: number) {
+    const gl = this.gl!;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = src;
+    img
+      .decode()
+      .then(() => {
+        if (gl.isContextLost()) return;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, this.tex[name]);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        this.loaded.add(name);
+        if (this.reduced) this.settle();
+      })
+      .catch(() => {});
+  }
+}
+
+/** Which hours the sky follows: the real clock, or dusk to dawn across the night's ride (0..1). */
+let skySpan: number | null = null;
+export const setSkySpan = (v: number | null) => {
+  skySpan = v;
+};
+
+type Sky = [number[], number[]];
+const DUSK: Sky = [[0.055, 0.075, 0.16], [0.44, 0.2, 0.15]];
+const NIGHT: Sky = [[0.010, 0.016, 0.036], [0.045, 0.066, 0.115]];
+const DAWN: Sky = [[0.09, 0.135, 0.25], [0.42, 0.27, 0.23]];
+
+function skyNow(span: number | null): Sky {
+  const mix = (a: Sky, b: Sky, k: number): Sky => [0, 1].map((i) => a[i].map((v, j) => v + (b[i][j] - v) * k)) as Sky;
+  const st = (a: number, b: number, x: number) => {
+    const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  let h: number;
+  if (span === null) {
+    const d = new Date();
+    h = d.getHours() + d.getMinutes() / 60;
+    // It is always evening or later out there, whatever time you study.
+    if (h > 7 && h < 18) h = 18;
+  } else h = 18 + span * 12.5;
+  const k = h < 12 ? h + 24 : h;
+  return k < 24 ? mix(DUSK, NIGHT, st(18, 20.2, k)) : mix(NIGHT, DAWN, st(28.2, 30.5, k));
+}
+
+export const pane = new WindowEngine();

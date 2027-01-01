@@ -1,7 +1,7 @@
 import type { Line } from "@/core/types";
 
-/** Line colours, as on a metro map: told apart at a glance on the dark ground. */
-const COLORS = ["#4fb3e8", "#f58a4b", "#7ccf6a", "#e87ab0", "#b79bf2", "#4fd0b8", "#f0635f", "#c9b45a"];
+/** Line colours, as on a metro map: told apart at a glance, none of them loud. */
+const COLORS = ["#8fb0cc", "#d29a72", "#a3bd9a", "#c99aae", "#ab9fd0", "#86bcb4", "#cf7f74", "#cdb87f"];
 
 /** A goal keeps the colour of its place in the order goals were made. */
 export function lineColor(lines: Line[], id: string | null): string | null {

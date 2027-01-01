@@ -16,14 +16,14 @@ export function useArrivals(data: NocturneData, forecast: Forecast, today: DateK
 /** One line of reassurance (or an honest warning) under tonight's figures. */
 export function ArrivalLine({ summary, onOpen, className = "", style }: { summary: ArrivalSummary; onOpen: () => void; className?: string; style?: React.CSSProperties }) {
   const { t } = useI18n();
-  const dated = summary.onTime + summary.late;
+  const dated = summary.onTime + summary.late + summary.overdue;
   if (dated === 0) return null;
-  const ok = summary.late === 0;
+  const ok = summary.late + summary.overdue === 0;
   return (
-    <button type="button" onClick={onOpen} className={`group inline-flex min-h-9 items-center gap-2 text-left text-sm ${ok ? "text-[#a9cdb6]" : "text-signal"} ${className}`} style={style}>
+    <button type="button" onClick={onOpen} className={`group inline-flex min-h-9 items-center gap-2 text-left text-[0.9375rem] ${ok ? "text-moss-light" : "text-signal"} ${className}`} style={style}>
       {ok ? <CheckMark /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-signal animate-breathe" aria-hidden />}
       <span className="underline decoration-current/25 underline-offset-4 group-hover:decoration-current/60">
-        {ok ? (dated === 1 ? t("scene.arrival.oneOnTime") : t("scene.arrival.allOnTime", { n: dated })) : t("scene.arrival.someLate", { n: summary.late })}
+        {ok ? (dated === 1 ? t("scene.arrival.oneOnTime") : t("scene.arrival.allOnTime", { n: dated })) : t("scene.arrival.someLate", { n: summary.late + summary.overdue })}
       </span>
       <Icon name="chevron" size={12} />
     </button>
@@ -47,10 +47,9 @@ export function ArrivalSheet({
   const { t, fmt } = useI18n();
   const spare = summary.availableMinutes - summary.neededMinutes;
   return (
-    <Sheet open={open} onClose={onClose} title={t("scene.arrival.title")} note={t("scene.arrival.eyebrow")}>
-      <p className="text-[0.9375rem] leading-relaxed text-mist">{t("scene.arrival.intro")}</p>
+    <Sheet open={open} onClose={onClose} title={t("scene.arrival.title")}>
       {summary.neededMinutes > 0 && (
-        <dl className="mt-5 grid grid-cols-3 gap-3 rounded-xl bg-night-700 px-4 py-3.5 tabular">
+        <dl className="grid grid-cols-3 gap-3 border-y border-rule py-4">
           <Figure label={t("scene.arrival.needed")} value={fmt.duration(summary.neededMinutes)} />
           <Figure label={t("scene.arrival.available")} value={fmt.duration(summary.availableMinutes)} />
           <Figure label={t("scene.arrival.spare")} value={spare >= 0 ? fmt.duration(spare) : `−${fmt.duration(-spare)}`} tone={spare >= 0 ? "ok" : "late"} />
@@ -61,7 +60,6 @@ export function ArrivalSheet({
           <Row key={a.task.id} a={a} today={today} />
         ))}
       </ul>
-      <p className="mt-7 border-t border-rule-soft pt-4 text-sm leading-relaxed text-mist">{t("scene.arrival.recalc")}</p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <ButtonLink href="/service" variant="ghost" size="sm">
           {t("scene.arrival.moreTime")}
@@ -81,7 +79,12 @@ function Row({ a, today }: { a: Arrival; today: DateKey }) {
   // Today / tomorrow by name, anything later by its date (a bare weekday reads ambiguously).
   const day = (key: DateKey) => (key <= addDays(today, 1) ? fmt.relativeDay(today, key) : fmt.shortDate(key));
   const late = a.short > 0 || (a.slackDays !== null && a.slackDays < 0);
-  const verdict = late
+  const overdue = !late && !!a.task.deadline && a.task.deadline < today;
+  const verdict = overdue
+    ? a.arrives
+      ? t("scene.arrival.arrives", { day: day(a.arrives) })
+      : t("scene.arrival.notPlanned")
+    : late
     ? t("scene.arrival.short", { min: fmt.duration(Math.max(a.short, 0)) })
     : !a.arrives
       ? t("scene.arrival.notPlanned")
@@ -96,11 +99,11 @@ function Row({ a, today }: { a: Arrival; today: DateKey }) {
     <li>
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate text-paper">{a.task.title}</span>
-        <span className={`shrink-0 text-sm ${late ? "text-signal" : "text-[#a9cdb6]"}`}>{verdict}</span>
+        <span className={`shrink-0 text-[0.9375rem] ${late || overdue ? "text-signal" : "text-lamp"}`}>{verdict}</span>
       </div>
-      <p className="mt-0.5 text-sm text-mist">
+      <p className="mt-0.5 text-[0.9375rem] text-mist">
         {a.task.deadline ? t("scene.arrival.due", { day: day(a.task.deadline) }) : t("scene.arrival.noDeadline")}
-        {a.arrives && !late && a.slackDays !== null && <>{", "}{t("scene.arrival.arrives", { day: day(a.arrives) })}</>}
+        {a.arrives && !late && !overdue && a.slackDays !== null && <>{", "}{t("scene.arrival.arrives", { day: day(a.arrives) })}</>}
       </p>
     </li>
   );
@@ -109,8 +112,8 @@ function Row({ a, today }: { a: Arrival; today: DateKey }) {
 function Figure({ label, value, tone }: { label: string; value: string; tone?: "ok" | "late" }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[0.8125rem] leading-tight text-mist">{label}</dt>
-      <dd className={`mt-1 text-base font-bold ${tone === "ok" ? "text-[#a9cdb6]" : tone === "late" ? "text-signal" : "text-paper"}`}>{value}</dd>
+      <dt className="text-[0.9375rem] leading-tight text-mist">{label}</dt>
+      <dd className={`mt-1 text-[1.1875rem] font-light ${tone === "ok" ? "text-moss-light" : tone === "late" ? "text-signal" : "text-paper"}`}>{value}</dd>
     </div>
   );
 }

@@ -18,8 +18,8 @@ export function FocusInsights() {
 
   if (!data.profile.learnFromSessions) {
     return (
-      <section aria-labelledby="insights-title" className="mt-14 border-t border-rule-soft pt-10">
-        <h2 id="insights-title" className="eyebrow">
+      <section aria-labelledby="insights-title" className="mt-10 border-t border-rule-soft pt-8">
+        <h2 id="insights-title" className="text-base text-lamp">
           {t("insights.title")}
         </h2>
         <p className="mt-3 text-[0.9375rem] text-mist">
@@ -43,8 +43,8 @@ export function FocusInsights() {
   }
 
   return (
-    <section aria-labelledby="insights-title" className="mt-14 border-t border-rule-soft pt-10">
-      <h2 id="insights-title" className="eyebrow">
+    <section aria-labelledby="insights-title" className="mt-10 border-t border-rule-soft pt-8">
+      <h2 id="insights-title" className="text-base text-lamp">
         {t("insights.title")}
       </h2>
       {!profile.ready || rows.length === 0 ? (
@@ -52,10 +52,10 @@ export function FocusInsights() {
           <p className="text-[0.9375rem] text-mist">{t("insights.learning")}</p>
           {!profile.ready && (
             <div className="mt-3 flex items-center gap-3">
-              <div className="h-1.5 w-32 rounded-full bg-night-700" aria-hidden>
-                <div className="h-1.5 rounded-full bg-moss-light" style={{ width: `${Math.min(100, (profile.sessions / MIN_PATTERN_SESSIONS) * 100)}%` }} />
+              <div className="h-px w-32 bg-rule" aria-hidden>
+                <div className="h-px bg-lamp" style={{ width: `${Math.min(100, (profile.sessions / MIN_PATTERN_SESSIONS) * 100)}%` }} />
               </div>
-              <span className="tabular text-sm text-mist">
+              <span className="text-[0.9375rem] text-mist">
                 {t("insights.progress", { n: Math.min(profile.sessions, MIN_PATTERN_SESSIONS), total: MIN_PATTERN_SESSIONS })}
               </span>
             </div>

@@ -19,6 +19,7 @@ import tasksPage from "./tasksPage";
 import notify from "./notify";
 import scene from "./scene";
 import errors from "./errors";
+import rail from "./rail";
 
 const messages = {
   ...core,
@@ -42,6 +43,7 @@ const messages = {
   ...notify,
   ...scene,
   ...errors,
+  ...rail,
 };
 
 export default messages;
