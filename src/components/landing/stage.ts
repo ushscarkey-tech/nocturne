@@ -18,7 +18,7 @@ precision highp float; precision highp sampler2D;
 in vec2 at;
 uniform sampler2D uDepth; uniform ivec2 uTile, uGrid; uniform vec2 uHalf, uCover; uniform float uNear;
 uniform mat3 uTurn; uniform vec3 uMove;
-out vec2 uv; out float deep; out float brink;
+out vec3 ray; out float deep; out float brink;
 float away(ivec2 p){
   vec2 t=texelFetch(uDepth,uTile+clamp(p,ivec2(0),uGrid-1),0).rg;
   return 1./max(.004,(t.r*65280.+t.g*255.)/65535.*uNear);
@@ -29,7 +29,9 @@ void main(){
   // How sharply the depth breaks here: a bend is no break, so each side is weighed against the other.
   float l=log(away(p+ivec2(-1,0))),r=log(away(p+ivec2(1,0))),u=log(away(p+ivec2(0,-1))),n=log(away(p+ivec2(0,1))),o=log(z);
   brink=max(abs(l+r-2.*o),abs(u+n-2.*o));
-  uv=at/vec2(uGrid-1);
+  // The photograph is thrown back along its own rays; a plain coordinate would bend wherever the depth does.
+  vec2 uv=at/vec2(uGrid-1);
+  ray=vec3(uv,1.)*z;
   vec3 q=uTurn*(vec3(uHalf*vec2(2.*uv.x-1.,1.-2.*uv.y),-1.)*z)+uMove;
   deep=log(z);
   float d=-q.z;
@@ -37,18 +39,20 @@ void main(){
 }`;
 const FRAG = `#version 300 es
 precision highp float;
-in vec2 uv; in float deep; in float brink; uniform sampler2D uPhoto; out vec4 c;
+in vec3 ray; in float deep; in float brink; uniform sampler2D uPhoto; out vec4 c;
 void main(){
+  vec2 uv=ray.xy/ray.z;
   // Where the sheet is stretched from a near thing to a far one, trust the other photograph.
   float torn=smoothstep(.02,.09,fwidth(deep));
   vec2 e=smoothstep(vec2(0.),vec2(.02),min(uv,1.-uv));
-  c=vec4(texture(uPhoto,uv).rgb,mix(1.,.02,torn)*mix(1.,.06,smoothstep(.05,.2,brink))*mix(.02,1.,e.x*e.y));
+  // Never down to nothing: eight bits would round it away, and at a photograph its own edges must stand.
+  c=vec4(texture(uPhoto,uv).rgb,max(.024,mix(1.,.02,torn)*mix(1.,.06,smoothstep(.05,.2,brink))*mix(.02,1.,e.x*e.y)));
 }`;
 const FULL = `#version 300 es
 out vec2 uv; void main(){ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(uv*2.-1.,0.,1.); }`;
 const MIX = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D uA,uB; uniform float uK; out vec4 c;
-void main(){ vec4 a=texture(uA,uv),b=texture(uB,uv); float p=a.a*(1.-uK)+1e-4,q=b.a*uK+1e-4; c=vec4((a.rgb*p+b.rgb*q)/(p+q),1.); }`;
+void main(){ vec4 a=texture(uA,uv),b=texture(uB,uv); float p=a.a*(1.-uK)+1e-6,q=b.a*uK+1e-6; c=vec4((a.rgb*p+b.rgb*q)/(p+q),1.); }`;
 
 type V7 = readonly number[];
 /** The eye at any point of the walk: a smooth line through where the photographs were taken. */
