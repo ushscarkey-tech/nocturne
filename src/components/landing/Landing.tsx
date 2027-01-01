@@ -20,7 +20,7 @@ const FACE: TicketFace = {
   kind: "journey",
   serial: "1208",
   routeCode: "NL-1208-04",
-  from: "DUSK",
+  from: "BLUE HOUR",
   to: "MIDNIGHT",
   serialLong: "N1208·0417·83",
   dateLabel: "DEC 08",

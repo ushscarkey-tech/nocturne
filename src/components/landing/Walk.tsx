@@ -7,7 +7,7 @@ import type { LandingCopy } from "./copy";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 /** Photographs along the way, from the platform to the window. */
-const FRAMES = 36;
+const FRAMES = 22;
 const src = (kind: "d" | "p", i: number) => `${BASE}/landing/walk/${kind}_${String(i).padStart(2, "0")}.webp`;
 
 /** Where each line stands along the way: in, full, out. */
@@ -34,7 +34,7 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
     const g = cv?.getContext("2d");
     if (!el || !cv || !g || reduced) return;
     const phone = window.matchMedia("(max-aspect-ratio: 4/5)");
-    let kind: "d" | "p" = phone.matches ? "p" : "d";
+    let kind: "d" | "p" = "d";
     let frames: (HTMLImageElement | null)[] = [];
     let at = -1;
     let raf = 0;
@@ -120,7 +120,7 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
       await Promise.all([next(), next(), next(), next()]);
     };
     const turn = () => {
-      kind = phone.matches ? "p" : "d";
+      kind = "d";
       void load();
     };
     fit();
@@ -141,7 +141,6 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
     <section ref={root} className={reduced ? "relative h-dvh" : "relative h-[420vh]"}>
       <div className="sticky top-0 h-dvh overflow-hidden bg-night-950">
         <picture>
-          <source media="(max-aspect-ratio: 4/5)" srcSet={src("p", 0)} />
           <img src={src("d", 0)} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
         </picture>
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden />
