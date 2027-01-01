@@ -153,7 +153,7 @@ function RideDemo({ playing, task, keys }: { playing: boolean; task: string; key
   return (
     <div aria-hidden>
       <div className="relative aspect-[3/2] max-h-[40dvh] w-full overflow-hidden rounded-[6px] bg-black">
-        {playing && <TrainWindow framed className="absolute inset-0" words={{ big, small: task }} weather={{ rain: 1, moon: 0, tunnel: 0 }} draw="pan" />}
+        {playing && <TrainWindow framed className="absolute inset-0" words={{ big, small: task }} weather={{ rain: 1, moon: 0, tunnel: 0 }} draw="pan" smooth />}
       </div>
       <div className="mt-6 grid grid-cols-3">
         {marks.map(([icon, label], i) => (

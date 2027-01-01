@@ -7,6 +7,7 @@ import { useGlossary } from "@/components/help/Glossary";
 import { CarriagePicker } from "@/components/rail/CarriagePicker";
 import { Plate } from "@/components/rail/Plate";
 import { StationHeader } from "@/components/rail/StationHeader";
+import { Confirm } from "@/components/ui/Confirm";
 import { Button } from "@/components/ui/Button";
 import { Chip, Toggle } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/Icon";
@@ -16,8 +17,8 @@ import { describeSaveError } from "@/data/errors";
 import { LOCALES, rememberLocale, useI18n, type MessageKey } from "@/i18n";
 import { install, useInstallState } from "@/lib/install";
 import { notificationsEnabled, notificationsSupported, requestNotifications } from "@/lib/notify";
-import { loadSampleData, updateProfile } from "@/state/actions";
-import { MCP_URL, isCloudConfigured, resetDemo, restoreBackup, signOut } from "@/state/session";
+import { updateProfile } from "@/state/actions";
+import { MCP_URL, enterSample, isCloudConfigured, resetDemo, restoreBackup, signOut } from "@/state/session";
 import { useData, useStore } from "@/state/store";
 
 const never = () => () => {};
@@ -27,8 +28,10 @@ export default function AccountPage() {
   const data = useData();
   const { t } = useI18n();
   const mode = useStore((s) => s.mode);
+  const sample = useStore((s) => s.sample);
+  const kept = useStore((s) => s.repo?.kind !== "memory");
   const router = useRouter();
-  const [confirm, setConfirm] = useState<null | "reset" | "sample">(null);
+  const [confirm, setConfirm] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notifyOn, setNotifyOn] = useState(false);
   const supported = useSyncExternalStore(never, notificationsSupported, () => false);
@@ -44,7 +47,7 @@ export default function AccountPage() {
       <div className="lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:items-start lg:gap-x-20">
         <div className="lg:sticky lg:top-28">
           <Pass />
-          <div className="mt-5 flex items-center justify-between gap-4">
+          <div className={`mt-5 items-center justify-between gap-4 ${sample ? "hidden" : "flex"}`}>
             <span className="text-[0.9375rem] text-mist">{t(cloud ? "rail.synced" : "rail.onDevice")}</span>
             {cloud ? (
               <Button
@@ -135,30 +138,42 @@ export default function AccountPage() {
           <section>
             <Plate>{t("rail.cab.data")}</Plate>
             <div className="divide-y divide-rule-soft">
-              <BackupData onError={setActionError} />
+              {!sample && <BackupData onError={setActionError} />}
               <InstallApp />
               {cloud && MCP_URL && <ClaudeConnector />}
               <Row href="/intro">{t("settings.guide")}</Row>
               <Row onClick={() => useGlossary.getState().show()}>{t("scene.glossary")}</Row>
-              {cloud ? <Row onClick={() => setConfirm("sample")}>{t("settings.loadSample")}</Row> : <Row danger onClick={() => setConfirm("reset")}>{t("settings.resetDemo")}</Row>}
+              {!sample && kept && (
+                <Row
+                  onClick={async () => {
+                    await enterSample();
+                    router.push("/tonight");
+                  }}
+                >
+                  {t("settings.loadSample")}
+                </Row>
+              )}
+              {!sample && !cloud && (
+                <Row danger onClick={() => setConfirm(true)}>
+                  {t("settings.resetDemo")}
+                </Row>
+              )}
             </div>
           </section>
         </div>
       </div>
 
       <Confirm
-        open={confirm !== null}
-        onClose={() => setConfirm(null)}
-        title={t(confirm === "sample" ? "settings.confirmSample" : "settings.confirmReset")}
-        body={t(confirm === "sample" ? "settings.sampleBody" : "settings.resetBody")}
-        action={t(confirm === "sample" ? "settings.replace" : "settings.resetDemo")}
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title={t("settings.confirmReset")}
+        body={t("settings.resetBody")}
+        action={t("settings.resetDemo")}
         onConfirm={async () => {
-          const which = confirm;
-          setConfirm(null);
+          setConfirm(false);
           setActionError(null);
           try {
-            if (which === "reset") await resetDemo();
-            else await loadSampleData();
+            await resetDemo();
             router.push("/tonight");
           } catch (e) {
             // Nothing was replaced: the store only shows new data once it is saved.
@@ -220,25 +235,6 @@ function Row({ href, onClick, danger, children }: { href?: string; onClick?: () 
     <button type="button" onClick={onClick} className={cls}>
       {body}
     </button>
-  );
-}
-
-function Confirm({ open, onClose, title, body, action, busy, onConfirm }: { open: boolean; onClose: () => void; title: string; body: string; action: string; busy?: boolean; onConfirm: () => void }) {
-  const { t } = useI18n();
-  return (
-    <Sheet open={open} onClose={onClose} title={title}>
-      <p className="leading-relaxed text-paper-dim">
-        {body} {t("settings.cantUndo")}
-      </p>
-      <div className="mt-8 flex justify-end gap-3">
-        <Button variant="ghost" onClick={onClose}>
-          {t("common.cancel")}
-        </Button>
-        <Button variant="danger" disabled={busy} onClick={onConfirm}>
-          {action}
-        </Button>
-      </div>
-    </Sheet>
   );
 }
 

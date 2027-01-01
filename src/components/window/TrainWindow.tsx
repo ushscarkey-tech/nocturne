@@ -23,6 +23,7 @@ export function TrainWindow({
   weather = WET,
   draw = true,
   framed = false,
+  smooth = false,
   dim = 0,
   className = "",
   children,
@@ -34,6 +35,8 @@ export function TrainWindow({
   draw?: boolean | "pan";
   /** In a box rather than filling the screen: always the photograph lying down. */
   framed?: boolean;
+  /** Drawn at the full rate throughout: for a page to look at, not to study by. */
+  smooth?: boolean;
   /** Cabin lights down, 0 to 1. */
   dim?: number;
   className?: string;
@@ -53,6 +56,7 @@ export function TrainWindow({
     const el = root.current;
     const h = host.current;
     if (!el || !h) return;
+    pane.smooth = smooth;
     const detach = pane.attach(h, reduced);
     const unhang = rail.current ? curtains.attach(rail.current) : null;
     pane.onStep = (dt, speed, accel) => curtains.step(dt, speed, accel);
@@ -86,27 +90,28 @@ export function TrainWindow({
       unhang?.();
       detach();
     };
-  }, [reduced, framed]);
+  }, [reduced, framed, smooth]);
 
   // The words are wiped into mist, and a finger can draw in it too. With
   // nothing written the pane is clear until you touch it: then your breath
   // mists it for a while.
   const locale = useLocale();
+  const misted = !!words;
   const big = words?.big ?? "";
   const small = words?.small ?? "";
   const dry = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     pane.setBreath(1);
-    pane.setFog(big ? MIST : 0);
+    pane.setFog(misted ? MIST : 0);
     return () => {
       if (dry.current) clearTimeout(dry.current);
     };
-  }, [big]);
+  }, [misted]);
   useEffect(() => {
     pane.write({ big, small }, locale);
   }, [big, small, locale]);
   const breathe = () => {
-    if (big) return;
+    if (misted) return;
     pane.setFog(MIST);
     if (dry.current) clearTimeout(dry.current);
     dry.current = setTimeout(() => pane.setFog(0), 9000);
@@ -130,6 +135,7 @@ export function TrainWindow({
         <img
           src={`${BASE}/scene/${cloth ? "bare" : "seat"}_d.webp`}
           alt=""
+          decoding="sync"
           fetchPriority="high"
           className={`pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover transition-[filter] duration-[2500ms] ${framed ? "object-[50%_55%]" : "object-[50%_0%] [@media(min-aspect-ratio:4/5)]:object-[50%_55%]"}`}
           style={{ filter: `brightness(${0.8 * (1 - dim)}) saturate(0.82)` }}
@@ -195,9 +201,11 @@ function Cloth({ side }: { side: 0 | 1 }) {
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         from.current = e.clientX;
+        pane.lively();
         curtains.hold(side, y(e), 0);
       }}
       onPointerMove={(e) => {
+        pane.lively();
         if (from.current !== null) curtains.hold(side, y(e), e.clientX - from.current);
         else curtains.brush(side, y(e), e.movementX);
       }}

@@ -40,7 +40,7 @@ export function TabBar() {
     <>
       <nav
         aria-label={t("shell.primaryNav")}
-        className="fixed inset-x-0 bottom-0 z-30 bg-[linear-gradient(transparent,rgb(8_9_10/0.94)_26%)] pb-[env(safe-area-inset-bottom)] pt-3 lg:bottom-auto lg:top-0 lg:bg-[linear-gradient(rgb(8_9_10/0.92)_45%,transparent)] lg:pb-6 lg:pt-0"
+        className="tabbar fixed inset-x-0 bottom-0 z-30 bg-[linear-gradient(transparent,rgb(8_9_10/0.94)_26%)] pb-[env(safe-area-inset-bottom)] pt-3 lg:bottom-auto lg:top-[var(--strip)] lg:bg-[linear-gradient(rgb(8_9_10/0.92)_45%,transparent)] lg:pb-6 lg:pt-0"
       >
         <div className="mx-auto flex max-w-[74rem] items-center lg:h-16 lg:px-10">
           <Link href="/tonight" className="hidden font-sign text-[1.0625rem] font-light tracking-[0.3em] text-paper lg:block">

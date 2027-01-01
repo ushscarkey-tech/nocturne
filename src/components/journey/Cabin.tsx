@@ -98,11 +98,11 @@ export function Cabin({
       <h1 className="sr-only">{task?.title}</h1>
       {tunnel && <button type="button" className="pointer-events-auto absolute inset-0 cursor-default" aria-label={t("journey.soundSettings")} onClick={wake} />}
 
-      <div className={`pointer-events-auto transition-opacity duration-1000 ${tunnel ? "!pointer-events-none opacity-0" : ""}`}>
-        <div className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className={`pointer-events-auto animate-[fade_1400ms_ease-out_500ms_backwards] transition-opacity duration-1000 ${tunnel ? "!pointer-events-none opacity-0" : ""}`}>
+        <div className="absolute left-3 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))]">
           <WallButton icon="moon" label={t("rail.key.tunnel")} onClick={() => onTunnel(true)} />
         </div>
-        <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] flex gap-2">
+        <div className="absolute right-3 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] flex gap-2">
           <SoundControl carriage={journey.selectedCarriage} />
           <Link href="/tonight" aria-label={t("common.back")} className="grid size-11 place-items-center rounded-full border border-rule bg-black/35 text-paper transition-colors hover:border-lamp">
             <Icon name="close" size={18} />
@@ -114,7 +114,7 @@ export function Cabin({
         aria-label={t("scene.controls")}
         className={`pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-full max-w-[34rem] px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] transition-[opacity,transform] duration-1000 lg:bottom-3 lg:max-w-[38rem] ${tunnel ? "!pointer-events-none translate-y-6 opacity-0" : ""}`}
       >
-        <div className="animate-[draw-up_800ms_var(--ease-glide)_both] px-3.5 pb-2">
+        <div className="animate-[draw-up_1400ms_var(--ease-glide)_400ms_both] px-3.5 pb-2">
           <p className="sr-only" role="timer" aria-live="off">
             {t("journey.countdownRemaining", { countdown: formatCountdown(remaining) })}
           </p>

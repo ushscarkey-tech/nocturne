@@ -11,7 +11,7 @@ export interface Weather {
 }
 
 const CRUISE = 13; // m/s as it feels from the seat, not a speedometer
-const ACCEL = 0.55;
+const ACCEL = 0.78;
 const BRAKE = 95; // metres
 /** A platform reaches this far before and after the seat. */
 const BEFORE = 30;
@@ -74,6 +74,16 @@ class WindowEngine {
   private mask: HTMLCanvasElement | null = null;
   private maskDirty = true;
   private stroked = 0;
+  /** Always at the screen's own rate: for pages that are looked at, not studied by. */
+  smooth = false;
+  private livelyTill = 0;
+  private quality = 1;
+  private slow = false;
+  private gaps: number[] = [];
+  private full = [0, 0];
+  /** How hard the engine is pulling, and the breath before it does. */
+  private pull = 0;
+  private wait = 0;
   private reduced = false;
   private users = 0;
 
@@ -101,12 +111,12 @@ class WindowEngine {
     const k = Math.min(window.devicePixelRatio || 1, cssW > 900 ? 1.25 : 1.75);
     const W = Math.round(cssW * k);
     const H = Math.round(cssH * k);
-    if (this.canvas.width === W && this.canvas.height === H) return;
-    this.canvas.width = W;
-    this.canvas.height = H;
+    if (this.full[0] === W && this.full[1] === H) return;
+    this.full = [W, H];
+    this.size();
     for (const c of [this.text, this.strokes, this.mask]) {
       if (!c) continue;
-      c.width = Math.min(1100, Math.round(W * 1.4));
+      c.width = Math.min(900, Math.round(W * 1.2));
       c.height = Math.round((c.width * H) / W);
     }
     this.ghost = 1;
@@ -280,6 +290,7 @@ class WindowEngine {
     const c = this.strokes;
     const g = c?.getContext("2d");
     if (!c || !g) return;
+    this.lively();
     g.strokeStyle = "#fff";
     g.lineCap = "round";
     g.lineWidth = c.width * 0.05;
@@ -308,6 +319,8 @@ class WindowEngine {
     this.brakeTo = null;
     if (this.running) return;
     this.running = true;
+    this.pull = 0;
+    this.wait = this.speed < 0.1 ? 0.7 : 0;
     if (already && this.speed < CRUISE * 0.5) {
       this.speed = this.reduced ? 0 : CRUISE;
       this.dist = 400 + (Date.now() / 1000) % 4000;
@@ -361,14 +374,46 @@ class WindowEngine {
         this.last = now;
         return;
       }
-      // Thirty frames a second is plenty for a window, and half the heat.
-      if (now - this.last < 31) return;
-      const dt = Math.min(0.1, (now - this.last) / 1000);
+      const gap = now - this.last;
+      // Studying for hours, thirty pictures a second is plenty and half the
+      // heat. While someone is watching or has a hand on it, as many as the
+      // screen shows, up to sixty or so.
+      const lively = this.smooth || now < this.livelyTill;
+      if (gap < (lively && !this.slow ? 11 : 31)) return;
+      const dt = Math.min(0.1, gap / 1000);
       this.last = now;
+      this.pace(gap, lively);
       this.step(dt);
       this.draw();
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  /** Draws smaller when the machine can't keep up, and only then less often. */
+  private pace(gap: number, lively: boolean) {
+    // A pause (another tab, a page still loading) says nothing about speed.
+    if (gap > 400) return;
+    this.gaps.push(gap);
+    if (this.gaps.length < 24) return;
+    const typical = this.gaps.sort((a, b) => a - b)[12];
+    this.gaps = [];
+    if (typical < (lively && !this.slow ? 21 : 42)) return;
+    if (this.quality > 0.5) {
+      this.quality = Math.max(0.5, this.quality * 0.8);
+      this.size();
+    } else this.slow = true;
+  }
+
+  /** A hand on the glass or the cloth: move at full rate for a while. */
+  lively() {
+    this.livelyTill = performance.now() + 5000;
+  }
+
+  private size() {
+    const c = this.canvas;
+    if (!c) return;
+    c.width = Math.round(this.full[0] * this.quality);
+    c.height = Math.round(this.full[1] * this.quality);
   }
 
   private stop() {
@@ -391,10 +436,16 @@ class WindowEngine {
         this.brakeTo = null;
         this.plat = [-AFTER, BEFORE + 20, -1e6, -1e6];
       } else {
-        this.speed = Math.min(this.speed, Math.max(0.12, Math.sqrt((2 * left * CRUISE * CRUISE) / (2 * BRAKE))));
+        // Even braking, let go over the last metres so it comes to rest without a jolt.
+        this.speed = Math.min(this.speed, Math.sqrt((left * CRUISE * CRUISE) / BRAKE), 0.04 + left * 0.55);
       }
     } else if (this.running) {
-      this.speed = Math.min(CRUISE, this.speed + dt * ACCEL * (0.35 + Math.min(1, this.speed / 2)));
+      // The couplings take up, the pull builds over a few seconds, and eases off as the train gets into its stride.
+      if (this.wait > 0) this.wait -= dt;
+      else {
+        this.pull += (ACCEL * Math.min(1, (CRUISE - this.speed) / 6) - this.pull) * Math.min(1, dt * 0.5);
+        this.speed = Math.min(CRUISE, this.speed + dt * this.pull);
+      }
     } else if (this.speed > 0) {
       this.speed = Math.max(0, this.speed - dt * (0.6 + this.speed * 0.35));
     }
@@ -405,12 +456,14 @@ class WindowEngine {
       this.ghost = Math.max(this.ghost, 2);
     }
     if (this.ghost > 0) this.ghostStep(Math.max(1, Math.round(dt * 30)));
-    if (this.wrote === 1)
+    if (this.wrote === 1) {
+      const beat = Math.floor(this.time * 12) !== Math.floor((this.time - dt) * 12);
       for (const d of this.drips)
         if (d.len < d.max) {
           d.len = Math.min(d.max, d.len + d.v * dt);
-          this.maskDirty = true;
+          if (beat) this.maskDirty = true;
         }
+    }
     if (this.stroked && Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) {
       const g = this.strokes!.getContext("2d")!;
       g.filter = "none";
@@ -467,7 +520,7 @@ class WindowEngine {
       gl.bindTexture(gl.TEXTURE_2D, this.tex.mask);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.mask);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.mask);
       this.maskDirty = false;
     }
     const s = skyNow(skySpan);

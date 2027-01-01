@@ -29,7 +29,7 @@ export function Halt({ journey, children, late = false }: { journey: Journey; ch
   const { t } = useI18n();
   return (
     <div className="pointer-events-none absolute inset-0">
-      <div className="pointer-events-auto absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex gap-2">
+      <div className="pointer-events-auto absolute right-3 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] z-10 flex gap-2">
         <SoundControl carriage={journey.selectedCarriage} />
         <Link href="/tonight" aria-label={t("common.back")} className="grid size-11 place-items-center rounded-full border border-rule bg-black/35 text-paper transition-colors hover:border-lamp">
           <Icon name="close" size={18} />

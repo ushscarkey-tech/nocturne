@@ -29,7 +29,8 @@ import { useNow } from "@/lib/hooks";
 import { taskHref, ticketHref } from "@/lib/paths";
 import { routeItems, routeSummary } from "@/lib/route-view";
 import { useConflict } from "@/lib/use-planner";
-import { board, continueService, loadSampleData } from "@/state/actions";
+import { board, continueService } from "@/state/actions";
+import { enterSample } from "@/state/session";
 import { useData } from "@/state/store";
 
 type Panel = null | "route" | "conflict" | "overdue" | "confirm" | "arrival";
@@ -94,9 +95,17 @@ export default function TonightPage() {
   const small = goal ? (goal.status.daysLeft === 0 ? t("rail.glass.dday0", { goal: goal.line.title }) : t("rail.glass.dday", { n: goal.status.daysLeft!, goal: goal.line.title })) : "";
 
   useEffect(() => {
-    if (riding && active?.resumedAt) pane.run(true);
+    // Coming back to a ride under way it is already at speed; having just torn the ticket, it pulls out from standing.
+    if (riding && active?.resumedAt) pane.run(!leaving);
     else pane.stand();
-  }, [riding, active?.resumedAt]);
+  }, [riding, active?.resumedAt, leaving]);
+
+  // The signs go out before the train moves; the seat and the window stay as they are.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-leaving", leaving);
+    return () => document.documentElement.removeAttribute("data-leaving");
+  }, [leaving]);
+  const dark = `transition-opacity duration-700 ${leaving ? "pointer-events-none opacity-0" : ""}`;
 
   const carriage = journey?.startedAt ? journey.selectedCarriage : data.profile.preferredCarriage;
   const weather = platformWeather(carriage);
@@ -111,7 +120,7 @@ export default function TonightPage() {
       setTimeout(() => {
         board(focus, carriage);
         router.push("/journey");
-      }, 1150);
+      }, 1450);
     } else {
       setTimeout(() => router.push(ended && ticket ? ticketHref(journey!.id) : "/journey"), 750);
     }
@@ -133,13 +142,13 @@ export default function TonightPage() {
         <Link
           href="/service"
           aria-label={`${fmt.longDate(today)}, ${t("tonight.serviceTime")}`}
-          className="absolute left-5 top-[max(0.75rem,env(safe-area-inset-top))] flex min-h-11 items-center text-base text-paper hover:text-lamp lg:bottom-12 lg:left-[9%] lg:top-auto xl:left-[13%]"
+          className={`${dark} absolute left-5 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] flex min-h-11 items-center text-base text-paper hover:text-lamp lg:bottom-12 lg:left-[9%] lg:top-auto xl:left-[13%]`}
         >
           {fmt.longDate(today)}
         </Link>
 
         {!riding && !ended && !!summary.next && (
-          <div className="absolute right-2.5 top-[max(0.75rem,env(safe-area-inset-top))] lg:bottom-12 lg:right-[9%] lg:top-auto xl:right-[13%]">
+          <div className={`${dark} absolute right-2.5 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] lg:bottom-12 lg:right-[9%] lg:top-auto xl:right-[13%]`}>
             <SignalHead value={focus} onChange={setFocus} label={t("rail.condition")} />
           </div>
         )}
@@ -147,7 +156,7 @@ export default function TonightPage() {
         <section
           aria-label={t("scene.ticketSlot")}
           className="absolute inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] mx-auto w-[min(calc(100%-2rem),32rem)] transition-opacity duration-500 lg:bottom-9"
-          style={{ opacity: leaving ? 0.999 : undefined }}
+          style={leaving ? { opacity: 0, transitionDelay: "850ms" } : undefined}
         >
           {slips.length > 0 && !leaving && (
             <div className="mb-2 flex justify-center gap-2">
@@ -188,7 +197,7 @@ export default function TonightPage() {
                   <Button variant="secondary" size="lg" onClick={() => useQuickAdd.getState().show()}>
                     {t("rail.addTask")}
                   </Button>
-                  <button type="button" onClick={() => void loadSampleData()} className="min-h-11 w-full text-paper-dim hover:text-lamp">
+                  <button type="button" onClick={() => void enterSample()} className="min-h-11 w-full text-paper-dim hover:text-lamp">
                     {t("tonight.sample")}
                   </button>
                 </>

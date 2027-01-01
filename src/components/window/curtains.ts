@@ -63,7 +63,6 @@ class Curtains {
   private time = 0;
   private stir = 0.35;
   private joint = 1.5;
-  private count = 0;
 
   /** Null when this browser can't draw them: the photograph that includes them is used instead. */
   attach(host: HTMLElement): (() => void) | null {
@@ -148,9 +147,7 @@ class Curtains {
     });
     const want = Math.min(1.5, 0.3 + 0.35 * go + moving / (N * 90 * s));
     this.stir += (want - this.stir) * Math.min(1, dt * 1.6);
-    // At rest every third drawing will do.
-    this.count++;
-    if (go > 0.02 || want > 0.5 || this.count % 3 === 0) this.draw();
+    this.draw();
   }
 
   /** A hand on the cloth, in the element's pixels; `dx` is how far it has come since it took hold. */

@@ -14,7 +14,8 @@ import { MIN_USEFUL_MINUTES, windowProblem, type WindowProblem } from "@/core/av
 import type { Locale } from "@/core/types";
 import { LOCALES, rememberLocale, useI18n, type MessageKey } from "@/i18n";
 import { clearGoalDraft, readGoalDraft } from "@/lib/goal-draft";
-import { finishOnboarding, loadSampleData, setWeeklyWindows, updateProfile } from "@/state/actions";
+import { finishOnboarding, setWeeklyWindows, updateProfile } from "@/state/actions";
+import { enterSample } from "@/state/session";
 
 const PROBLEM: Record<WindowProblem, MessageKey> = {
   missing: "service.problemMissing",
@@ -64,7 +65,7 @@ export default function WelcomePage() {
   return (
     <>
       <Place name="tasks" />
-      <main className="relative mx-auto min-h-dvh w-full max-w-xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:pt-10">
+      <main className="relative mx-auto min-h-dvh w-full max-w-xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[calc(var(--strip)+max(1rem,env(safe-area-inset-top)))] sm:pt-10">
       <div className="flex h-11 items-center justify-between">
         {step === "when" ? (
           <span className="font-sign text-[0.9375rem] font-light tracking-[0.34em] text-paper-dim">NOCTURNE</span>
@@ -134,8 +135,8 @@ export default function WelcomePage() {
             variant="ghost"
             className="mt-2 w-full"
             onClick={async () => {
-              await loadSampleData();
-              finish();
+              await enterSample();
+              router.replace("/tonight");
             }}
           >
             {t("onboarding.sample")}

@@ -44,7 +44,7 @@ export function SignalChange() {
   const lines = current.messages ? current.messages.map(tm) : current.lines;
 
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))] z-40 flex justify-center px-4">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(var(--strip)+max(4rem,env(safe-area-inset-top)+3.5rem))] z-40 flex justify-center px-4">
       <button type="button" role="status" onClick={dismiss} className="lacquer pointer-events-auto flex w-full max-w-sm animate-[hang_700ms_var(--ease-glide)_both] items-center gap-3 rounded-[4px] px-4 py-3.5 text-left text-[0.9375rem] leading-snug">
         <span className="motion-safe-only size-1.5 shrink-0 animate-[led_900ms_steps(1)_3] rounded-full bg-lamp shadow-[0_0_10px_2px_rgb(255_206_136/0.6)]" aria-hidden />
         <span>{stage.step === "signal" ? t("scene.signalChange") : (lines[0] ?? t("scene.routeAdjusted"))}</span>

@@ -1,7 +1,8 @@
 "use client";
 
 import { newId } from "@/core/ids";
-import { createEmptyData, defaultWindows } from "@/core/seed";
+import { withoutSample } from "@/core/sample";
+import { createEmptyData, createSeedData, defaultWindows } from "@/core/seed";
 import { detectLocale } from "@/i18n";
 import { COLLECTIONS } from "@/data/repository";
 import { PROFILE_DEFAULTS, type NocturneData } from "@/core/types";
@@ -10,10 +11,12 @@ import { cloudKind, getCloud, isCloudConfigured } from "@/data/cloud";
 import { describeLoadError, describeSaveError } from "@/data/errors";
 import { clearCloudCaches, CorruptDataError, LocalRepository, storageAvailable } from "@/data/local";
 import { MemoryRepository } from "@/data/memory";
-import { ensureToday } from "./actions";
-import { useStore } from "./store";
+import { ensureToday, updateProfile } from "./actions";
+import { settled, useStore } from "./store";
 
 const MODE_KEY = "nocturne:mode";
+/** Set while this browser is looking around with example data. */
+const SAMPLE_KEY = "nocturne:sample";
 
 function readMode(): string | null {
   try {
@@ -28,12 +31,64 @@ function readMode(): string | null {
  * the data lives here. Accounts are optional: nobody meets a login wall.
  */
 function writeMode(mode: "cloud" | "demo" | null) {
+  endSample();
   try {
     if (mode) window.localStorage.setItem(MODE_KEY, mode);
     else window.localStorage.removeItem(MODE_KEY);
   } catch {
     /* storage unavailable */
   }
+}
+
+/** The example data has a place of its own: nothing in it reaches the traveller's data or account. */
+const sampleRepo = () => new LocalRepository("sample");
+
+function endSample() {
+  try {
+    window.localStorage.removeItem(SAMPLE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  sampleRepo().clear();
+}
+
+/** Look around with example data, leaving everything of the traveller's own where it is. */
+export async function enterSample() {
+  const store = useStore.getState();
+  const own = store.data?.profile;
+  const seeded = createSeedData(new Date(), { ...own, onboardedAt: new Date().toISOString() }, own?.locale ?? detectLocale());
+  await settled();
+  let repo: LocalRepository | MemoryRepository = sampleRepo();
+  try {
+    await repo.replaceAll(seeded);
+    window.localStorage.setItem(SAMPLE_KEY, "1");
+  } catch {
+    // No room for it: it lasts as long as this tab.
+    endSample();
+    repo = new MemoryRepository();
+    await repo.replaceAll(seeded);
+  }
+  store.begin("demo", repo, true);
+  useStore.getState().ready(seeded);
+  ensureToday();
+}
+
+/** Put the example data away and go back to the traveller's own, or to setting it up. */
+export async function leaveSample() {
+  const { sample, data } = useStore.getState();
+  if (!sample) {
+    // Examples loaded into their own data, as it used to be done.
+    if (data) useStore.getState().commit(withoutSample(data));
+    return;
+  }
+  const locale = data?.profile.locale;
+  await settled();
+  endSample();
+  useStore.getState().reset();
+  await bootstrap();
+  // A language chosen while looking around is kept.
+  const now = useStore.getState().data;
+  if (now && locale && now.profile.locale !== locale) updateProfile({ locale });
 }
 
 export type BootResult = "ready" | "login";
@@ -75,9 +130,30 @@ function emptyLocalData(): NocturneData {
   });
 }
 
+/** Still looking around since the last visit. */
+async function resumeSample(): Promise<boolean> {
+  try {
+    if (!window.localStorage.getItem(SAMPLE_KEY)) return false;
+    const repo = sampleRepo();
+    const data = await repo.load();
+    if (data) {
+      useStore.getState().begin("demo", repo, true);
+      useStore.getState().ready(data);
+      ensureToday();
+      return true;
+    }
+  } catch {
+    /* damaged or unreadable: it was only an example */
+  }
+  endSample();
+  return false;
+}
+
 async function doBootstrap(): Promise<BootResult> {
   const store = useStore.getState();
   clearPresenterLeftovers();
+  const looking = await resumeSample();
+  if (looking) return "ready";
   try {
     const useCloud = isCloudConfigured && readMode() === "cloud";
     if (useCloud) {
@@ -277,7 +353,7 @@ export async function signOut() {
   useStore.getState().reset();
 }
 
-/** Wipe the demo traveller and start over with fresh sample data. */
+/** Erase what this browser holds and start over, empty. */
 export async function resetDemo() {
   const repo = new LocalRepository("demo");
   repo.clear();

@@ -164,6 +164,8 @@
 
 :root {
   color-scheme: dark;
+  /* How much of the top the sample-data strip takes; see SampleStrip. */
+  --strip: 0rem;
   --font-cjk-first: "Pretendard Variable";
   /* Latin display comes from Jost; CJK glyphs fall through to a gothic chosen for the
      active language (Han characters differ by locale). */
@@ -176,6 +178,18 @@
 :root:lang(zh) {
   --font-cjk-first: "Noto Sans SC", "Pretendard Variable";
   --font-cjk-sans: "Noto Sans SC", "Pretendard Variable", "IBM Plex Sans JP", "PingFang SC";
+}
+
+.tabbar {
+  transition: opacity 700ms;
+}
+html[data-leaving] .tabbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html[data-sample] {
+  --strip: 2.75rem;
 }
 
 html {

@@ -228,7 +228,7 @@ function JourneyTicketPrinter({ data, journey, onClose }: { data: NocturneData; 
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col items-center bg-black/55 px-6 pt-[max(1rem,env(safe-area-inset-top))] animate-fade" role="dialog" aria-label={t("scene.journeyRecord")}>
+    <div className="fixed inset-0 z-40 flex flex-col items-center bg-black/55 px-6 pt-[calc(var(--strip)+max(1rem,env(safe-area-inset-top)))] animate-fade" role="dialog" aria-label={t("scene.journeyRecord")}>
       <div className="flex w-full max-w-md justify-end">
         <button type="button" onClick={onClose} className={`grid size-11 place-items-center rounded-full border border-rule bg-black/35 text-paper transition-colors hover:border-lamp ${stage === "printing" || stage === "opening" ? "invisible" : ""}`} aria-label={t("shell.close")}>
           <Icon name="close" size={18} />

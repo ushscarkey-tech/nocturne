@@ -39,7 +39,7 @@ export function MainFrame({ children }: { children: ReactNode }) {
       <Place name={place} dir={trip.dir} />
       <main
         key={pathname}
-        className={`relative mx-auto min-h-dvh w-full max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] md:px-8 lg:max-w-[74rem] lg:px-10 lg:pb-20 lg:pt-[7rem] ${enter}`}
+        className={`relative mx-auto min-h-dvh w-full max-w-2xl px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(var(--strip)+max(1.25rem,env(safe-area-inset-top)+0.75rem))] md:px-8 lg:max-w-[74rem] lg:px-10 lg:pb-20 lg:pt-[calc(7rem+var(--strip))] ${enter}`}
       >
         {children}
       </main>

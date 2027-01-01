@@ -42,7 +42,7 @@ export function NoticeToast({ placement = "tabs" }: { placement?: "tabs" | "imme
     <div
       aria-live="polite"
       className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${
-        placement === "tabs" ? "top-[max(0.75rem,env(safe-area-inset-top))] lg:top-20" : "top-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))]"
+        placement === "tabs" ? "top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] lg:top-[calc(5rem+var(--strip))]" : "top-[calc(var(--strip)+max(4rem,env(safe-area-inset-top)+3.5rem))]"
       }`}
     >
       {text && (

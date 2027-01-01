@@ -61,10 +61,13 @@ interface StoreState {
   undo: Undo | null;
   syncError: string | null;
   saving: boolean;
+  /** Looking around with example data, not the traveller's own. */
+  sample: boolean;
 }
 
 interface StoreActions {
-  begin(mode: SessionMode, repo: Repository): void;
+  /** `sample`: looking around with example data, kept apart from the traveller's own. */
+  begin(mode: SessionMode, repo: Repository, sample?: boolean): void;
   ready(data: NocturneData): void;
   fail(message: string): void;
   /** Stop before touching damaged saved data, and ask the traveller. */
@@ -109,11 +112,12 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
   undo: null,
   syncError: null,
   saving: false,
+  sample: false,
 
-  begin(mode, repo) {
+  begin(mode, repo, sample = false) {
     epoch += 1;
     saved = null;
-    set({ status: "loading", mode, repo, error: null, recovery: null, data: null, undo: null });
+    set({ status: "loading", mode, repo, sample, error: null, recovery: null, data: null, undo: null });
   },
 
   ready(data) {
@@ -208,7 +212,7 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
   reset() {
     epoch += 1;
     saved = null;
-    set({ status: "idle", error: null, recovery: null, mode: null, repo: null, data: null, notice: null, routeMemo: null, undo: null, syncError: null });
+    set({ status: "idle", error: null, recovery: null, mode: null, repo: null, sample: false, data: null, notice: null, routeMemo: null, undo: null, syncError: null });
   },
 }));
 
@@ -248,6 +252,9 @@ function flush() {
     if (useStore.getState().data !== saved) flush();
   });
 }
+
+/** Resolves once every change made so far has been handed to the repository. */
+export const settled = () => queue;
 
 /** Selector helper for components that only render once data is loaded. */
 export function useData(): NocturneData {

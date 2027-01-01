@@ -12,6 +12,7 @@ import { arrive, depart, ensureToday } from "@/state/actions";
 import { bootstrap, persistStorage, recoverLocal, restoreBackup } from "@/state/session";
 import { useStore } from "@/state/store";
 import { Button } from "@/components/ui/Button";
+import { SampleStrip } from "./SampleStrip";
 import { useI18n } from "@/i18n";
 
 /** Loads the traveller's data (or sends them to sign in) before rendering. */
@@ -20,6 +21,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
   const onboarded = useStore((s) => !!s.data?.profile.onboardedAt);
   const error = useStore((s) => s.error);
   const repo = useStore((s) => s.repo);
+  const sample = useStore((s) => s.sample);
   const router = useRouter();
   const { t } = useI18n();
 
@@ -82,7 +84,8 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
   return (
     <>
       <JourneyDaemon />
-      {repo?.kind === "memory" && (
+      <SampleStrip />
+      {repo?.kind === "memory" && !sample && (
         <p
           role="status"
           className="fixed inset-x-0 top-0 z-50 border-b border-signal/40 bg-night-850/95 px-4 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-[0.9375rem] text-signal"

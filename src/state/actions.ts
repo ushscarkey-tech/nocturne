@@ -9,7 +9,6 @@ import * as engine from "@/core/journey";
 import { newId } from "@/core/ids";
 import * as ops from "@/core/ops";
 import { applyRescue, type RescueStep } from "@/core/rescue";
-import { createSeedData } from "@/core/seed";
 import { sessionsOn } from "@/core/sessions";
 import { serviceDate } from "@/core/time";
 import type {
@@ -379,12 +378,6 @@ export function updateProfile(patch: Partial<Profile>) {
 export function applyRescuePlan(steps: RescueStep[]) {
   const { data, change } = applyRescue(current(), steps, new Date());
   commit(data, change);
-}
-
-export async function loadSampleData() {
-  const data = current();
-  const seeded = createSeedData(new Date(), { ...data.profile, onboardedAt: data.profile.onboardedAt ?? new Date().toISOString() }, data.profile.locale);
-  await useStore.getState().replaceAll(seeded);
 }
 
 /** Replace weekly Service Time (used by the welcome guide). */
