@@ -5,28 +5,32 @@ import { useState } from "react";
 import { GoalForm } from "@/components/lines/GoalForm";
 import { QuickAddBody } from "@/components/quickadd/QuickAdd";
 import { PassingLine } from "@/components/rail/StationHeader";
+import { HoursEditor, type Hours } from "@/components/service/HoursEditor";
 import { Place } from "@/components/shell/MainFrame";
-import { Button, pressFeel } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/Icon";
+import { MIN_USEFUL_MINUTES, windowProblem, type WindowProblem } from "@/core/availability";
 import type { Locale } from "@/core/types";
 import { LOCALES, rememberLocale, useI18n, type MessageKey } from "@/i18n";
 import { clearGoalDraft, readGoalDraft } from "@/lib/goal-draft";
 import { finishOnboarding, loadSampleData, setWeeklyWindows, updateProfile } from "@/state/actions";
 
-type Preset = { id: string; label: MessageKey; windows: { start: string; end: string }[] };
-
-const PRESETS: Preset[] = [
-  { id: "split", label: "onboarding.presetSplit", windows: [{ start: "17:00", end: "18:30" }, { start: "19:40", end: "23:30" }] },
-  { id: "evening", label: "onboarding.presetEvening", windows: [{ start: "19:00", end: "22:00" }] },
-  { id: "late", label: "onboarding.presetLate", windows: [{ start: "21:00", end: "00:30" }] },
-];
-
-/** A clock time on a line from 16:00 to 02:00, in percent. */
-const place = (hm: string) => {
-  const [h, m] = hm.split(":").map(Number);
-  return (((h < 12 ? h + 24 : h) * 60 + m - 960) / 600) * 100;
+const PROBLEM: Record<WindowProblem, MessageKey> = {
+  missing: "service.problemMissing",
+  order: "service.problemOrder",
+  late: "service.problemLate",
+  short: "service.problemShort",
 };
+const EVERY_DAY = [1, 2, 3, 4, 5, 6, 0];
+
+/** Somewhere to start from; every time and day can then be changed. */
+const PRESETS: { label: MessageKey; windows: [start: string, end: string][] }[] = [
+  { label: "onboarding.presetEvening", windows: [["19:00", "22:00"]] },
+  { label: "onboarding.presetSplit", windows: [["17:00", "18:30"], ["19:40", "23:30"]] },
+  { label: "onboarding.presetLate", windows: [["21:00", "00:30"]] },
+];
+const hoursOf = (windows: [string, string][]): Hours[] => windows.map(([start, end], id) => ({ id, start, end, days: EVERY_DAY }));
 
 /**
  * First run: when you can study, then what for. The second answer is planned
@@ -36,14 +40,18 @@ export default function WelcomePage() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const [step, setStep] = useState<"when" | "goal" | "task">("when");
-  const [preset, setPreset] = useState("split");
-  const [everyDay, setEveryDay] = useState(true);
+  const [hours, setHours] = useState<Hours[]>(() => hoursOf(PRESETS[0].windows));
+  const [error, setError] = useState<string | null>(null);
   // The page renders only in the browser (DataGate), so storage can be read at once.
   const [draft] = useState(readGoalDraft);
 
   function chooseTime() {
-    const p = PRESETS.find((x) => x.id === preset)!;
-    setWeeklyWindows(p.windows.map((w) => ({ ...w, days: everyDay ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5] })));
+    for (const h of hours) {
+      const problem = windowProblem({ startTime: h.start, endTime: h.end });
+      if (problem) return setError(t(PROBLEM[problem], { n: MIN_USEFUL_MINUTES }));
+      if (h.days.length === 0) return setError(t("service.chooseAtLeastOneDay"));
+    }
+    setWeeklyWindows(hours);
     setStep("goal");
   }
 
@@ -91,49 +99,35 @@ export default function WelcomePage() {
         <section className="mt-10">
           <h1 className="animate-[lit_900ms_var(--ease-glide)_both] font-display text-[2rem] leading-tight">{t("onboarding.whenQ")}</h1>
           <PassingLine className="mt-5" />
-          <div role="radiogroup" aria-label={t("onboarding.whenQ")}>
-            {PRESETS.map((p, i) => {
-              const on = preset === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => {
-                    pressFeel("quiet");
-                    setPreset(p.id);
-                  }}
-                  className="block w-full animate-[deal_620ms_var(--ease-glide)_both] border-b border-rule-soft py-5 text-left"
-                  style={{ animationDelay: `${120 + i * 90}ms` }}
-                >
-                  <span className="flex items-baseline justify-between gap-4">
-                    <span className={`text-[1.25rem] transition-colors ${on ? "text-paper" : "text-mist"}`}>{t(p.label)}</span>
-                    <span className={`figure text-[1.125rem] transition-colors ${on ? "text-paper" : "text-mist"}`}>{p.windows.map((w) => `${w.start}–${w.end}`).join("  ")}</span>
-                  </span>
-                  {/* four in the afternoon to two at night */}
-                  <span className="relative mt-4 block h-6" aria-hidden>
-                    <span className="absolute inset-x-0 top-1/2 h-px bg-rule-soft" />
-                    {p.windows.map((w) => (
-                      <span
-                        key={w.start}
-                        className={`absolute inset-y-0 rounded-[5px] bg-[radial-gradient(70%_120%_at_50%_110%,#ffdf9f,#d99a4e_52%,#8a5a30)] transition-opacity duration-500 ${on ? "opacity-100 shadow-[0_0_18px_-2px_rgb(255_200_120/0.5)]" : "opacity-25"}`}
-                        style={{ left: `${place(w.start)}%`, width: `${place(w.end) - place(w.start)}%` }}
-                      />
-                    ))}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="mt-6 flex gap-2">
-            {[true, false].map((all) => (
-              <Chip key={String(all)} active={everyDay === all} onClick={() => setEveryDay(all)}>
-                {t(all ? "onboarding.everyDay" : "onboarding.weekdays")}
+          <div className="mt-5 flex flex-wrap gap-2">
+            {PRESETS.map((p) => (
+              <Chip
+                key={p.label}
+                active={hours.length === p.windows.length && p.windows.every(([start, end], i) => hours[i].start === start && hours[i].end === end)}
+                onClick={() => {
+                  setError(null);
+                  setHours(hoursOf(p.windows));
+                }}
+              >
+                {t(p.label)}
               </Chip>
             ))}
           </div>
-          <Button variant="primary" size="lg" className="mt-10 w-full" onClick={chooseTime}>
+          <div className="mt-2">
+            <HoursEditor
+              value={hours}
+              onChange={(next) => {
+                setError(null);
+                setHours(next);
+              }}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="mt-4 text-[0.9375rem] text-signal">
+              {error}
+            </p>
+          )}
+          <Button variant="primary" size="lg" className="mt-8 w-full" onClick={chooseTime}>
             {t("onboarding.next")}
           </Button>
           <Button

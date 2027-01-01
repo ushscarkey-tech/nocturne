@@ -3,8 +3,6 @@ import type source from "../en/onboarding";
 const onboarding: Partial<Record<keyof typeof source, string>> = {
   "onboarding.language": "语言",
   "onboarding.whenQ": "你什么时候可以学习？",
-  "onboarding.weekdays": "工作日",
-  "onboarding.everyDay": "每天",
   "onboarding.presetEvening": "晚上",
   "onboarding.presetSplit": "放学后",
   "onboarding.presetLate": "深夜",
