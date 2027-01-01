@@ -9,7 +9,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 /** Photographs along the way, from the platform to the window. */
 const FRAMES = 36;
 /** Screens that get the upright photographs. */
-export const UPRIGHT = "not all";
+export const UPRIGHT = "(max-aspect-ratio: 4/5)";
 export const frameSrc = (kind: "d" | "p", i: number) => `${BASE}/landing/walk/${kind}_${String(i).padStart(2, "0")}.webp`;
 
 /** Where each line stands along the way: in, full, out. */
