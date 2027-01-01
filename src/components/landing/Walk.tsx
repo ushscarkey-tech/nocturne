@@ -86,8 +86,13 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
     };
     const fit = () => {
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      cv.width = Math.round(cv.clientWidth * dpr);
-      cv.height = Math.round(cv.clientHeight * dpr);
+      const w = Math.round(cv.clientWidth * dpr);
+      const h = Math.round(cv.clientHeight * dpr);
+      if (w === cv.width && h === cv.height) return;
+      cv.width = w;
+      cv.height = h;
+      // At once: a phone's address bar resizes the page mid-scroll, and a blank canvas would flash.
+      if (at >= 0) draw();
       wake();
     };
     // Every eighth frame first, then the ones between, so the whole way is there early.

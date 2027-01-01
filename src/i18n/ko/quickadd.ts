@@ -17,7 +17,7 @@ const quickadd: Partial<Record<keyof typeof source, string>> = {
   "quickadd.fullForm": "하나씩 입력하기",
   "quickadd.confirm": "추가",
   "quickadd.confirmInbox": "시간 없이 추가",
-  "quickadd.added": "추가됨",
+  "quickadd.added": "추가",
   "quickadd.addedInbox": "시간을 정하면 계획에 들어감",
   "quickadd.daily": "매일",
   "quickadd.weekly": "매주",

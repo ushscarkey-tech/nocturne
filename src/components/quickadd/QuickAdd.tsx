@@ -118,8 +118,8 @@ export function QuickAddBody({ initialText, onDone, askFeel = true }: { initialT
     const task = createTask(toDraft());
     // The welcome guide shows its own summary; no toast there.
     if (askFeel) useStore.getState().notify({
-      headline: task.status === "inbox" ? t("quickadd.addedInbox") : t("quickadd.added"),
-      lines: [task.title],
+      headline: task.title,
+      lines: [task.status === "inbox" ? t("quickadd.addedInbox") : t("quickadd.added")],
       tone: "info",
     });
     onDone();
