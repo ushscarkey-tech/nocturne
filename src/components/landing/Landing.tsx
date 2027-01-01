@@ -13,7 +13,8 @@ import { COPY, type LandingCopy } from "./copy";
 import { Difference } from "./Difference";
 import { Night } from "./Night";
 import { Planner } from "./Planner";
-import { frameSrc, UPRIGHT, Walk } from "./Walk";
+import { frameSrc } from "./stage";
+import { UPRIGHT, Walk } from "./Walk";
 import { Why } from "./Why";
 
 const never = () => () => {};
