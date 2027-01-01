@@ -3,20 +3,22 @@ import { PATH } from "./path";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export type Kind = "d" | "p";
 /** Photographs along the way, from the platform to the window. */
-export const FRAMES = 36;
-export const frameSrc = (kind: Kind, i: number) => `${BASE}/landing/walk/${kind}_${String(i).padStart(2, "0")}.webp`;
+export const FRAMES = 28;
+export const frameSrc = (kind: Kind, i: number) => `${BASE}/landing/way/${kind}_${String(i).padStart(2, "0")}.webp`;
 
 /** How each photograph's depths are laid out in depth_<kind>.webp: one point per grid corner, tiles row by row. */
-const GRID = { d: { w: 321, h: 181, cols: 6 }, p: { w: 161, h: 321, cols: 12 } };
+const GRID = { d: { w: 385, h: 241, cols: 6 }, p: { w: 193, h: 417, cols: 10 } };
+/** What is kept when the screen is wider than the photograph, 0 top to 1 bottom: as the seat's own photograph is hung. */
+const ANCHOR = { d: 0.55, p: 0 };
 /** Photographs kept unpacked around where you stand, and the few always kept so a fast scroll has something to show. */
-const KEEP = 15;
-const ALWAYS = [0, 7, 14, 21, 28, 35];
+const KEEP = 8;
+const ALWAYS = [0, 9, 18, 27];
 
 // A photograph stood up in space by its depths, then seen from a little further along.
 const VERT = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 at;
-uniform sampler2D uDepth; uniform ivec2 uTile, uGrid; uniform vec2 uHalf, uCover; uniform float uNear;
+uniform sampler2D uDepth; uniform ivec2 uTile, uGrid; uniform vec3 uFrom, uTo, uCover; uniform float uNear;
 uniform mat3 uTurn; uniform vec3 uMove;
 out vec3 ray; out float deep; out float brink;
 float away(ivec2 p){
@@ -32,10 +34,10 @@ void main(){
   // The photograph is thrown back along its own rays; a plain coordinate would bend wherever the depth does.
   vec2 uv=at/vec2(uGrid-1);
   ray=vec3(uv,1.)*z;
-  vec3 q=uTurn*(vec3(uHalf*vec2(2.*uv.x-1.,1.-2.*uv.y),-1.)*z)+uMove;
+  vec3 q=uTurn*(vec3(uFrom.x*(2.*uv.x-1.),uFrom.z+uFrom.y*(1.-2.*uv.y),-1.)*z)+uMove;
   deep=log(z);
   float d=-q.z;
-  gl_Position=vec4(q.xy/uHalf*uCover,(1.-.2/max(d,.01))*d,d);
+  gl_Position=vec4(q.x/uTo.x*uCover.x,(q.y-uTo.z*d)/uTo.y*uCover.y+uCover.z*d,(1.-.1/max(d,.01))*d,d);
 }`;
 const FRAG = `#version 300 es
 precision highp float;
@@ -54,9 +56,10 @@ const MIX = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D uA,uB; uniform float uK; out vec4 c;
 void main(){ vec4 a=texture(uA,uv),b=texture(uB,uv); float p=a.a*(1.-uK)+1e-6,q=b.a*uK+1e-6; c=vec4((a.rgb*p+b.rgb*q)/(p+q),1.); }`;
 
-type V7 = readonly number[];
+/** Place, turn, and the lens: half the picture's width and height a metre away, and how far it is raised. */
+type View = readonly number[];
 /** The eye at any point of the walk: a smooth line through where the photographs were taken. */
-function eye(cams: readonly V7[], x: number): number[] {
+function eye(cams: readonly View[], x: number): number[] {
   const i = Math.min(FRAMES - 2, Math.max(0, Math.floor(x)));
   const t = x - i;
   const [a, b, c, d] = [cams[Math.max(0, i - 1)], cams[i], cams[i + 1], cams[Math.min(FRAMES - 1, i + 2)]];
@@ -75,7 +78,7 @@ function turn([, , , x, y, z, w]: readonly number[]) {
 }
 
 /**
- * The walk as one unbroken movement. Thirty-six path-traced photographs, each
+ * The walk as one unbroken movement. Twenty-eight path-traced photographs, each
  * with its depths: the view between two of them is both, stood up in space
  * and seen from where you are, so nothing jumps from one to the next.
  */
@@ -118,7 +121,7 @@ export class Stage {
     this.gl = gl;
     this.sheet = this.program(VERT, FRAG);
     this.mix = this.program(FULL, MIX);
-    for (const n of ["uDepth", "uTile", "uGrid", "uHalf", "uCover", "uNear", "uTurn", "uMove", "uPhoto"]) this.u[n] = gl.getUniformLocation(this.sheet, n);
+    for (const n of ["uDepth", "uTile", "uGrid", "uFrom", "uTo", "uCover", "uNear", "uTurn", "uMove", "uPhoto"]) this.u[n] = gl.getUniformLocation(this.sheet, n);
     for (const n of ["uA", "uB", "uK"]) this.um[n] = gl.getUniformLocation(this.mix, n);
     const { w, h } = GRID[kind];
     const at = new Float32Array(w * h * 2);
@@ -149,7 +152,7 @@ export class Stage {
     void this.fetchAll();
   }
 
-  /** Every seventh photograph first, then the ones between, so the whole way is there early. */
+  /** A few along the way first, then the ones between, so the whole way is there early. */
   private async fetchAll() {
     const bytes = async (src: string) => {
       const r = await fetch(src);
@@ -157,7 +160,7 @@ export class Stage {
       return r.blob();
     };
     const plain: ImageBitmapOptions = { premultiplyAlpha: "none", colorSpaceConversion: "none" };
-    const depth = bytes(`${BASE}/landing/walk/depth_${this.kind}.webp`).then((b) => createImageBitmap(b, plain));
+    const depth = bytes(`${BASE}/landing/way/depth_${this.kind}.webp`).then((b) => createImageBitmap(b, plain));
     const order = [...ALWAYS];
     for (let i = 0; i < FRAMES; i++) if (!order.includes(i)) order.push(i);
     const next = async (): Promise<void> => {
@@ -287,11 +290,12 @@ export class Stage {
     const t = a === b ? 0 : (this.x - a) / (b - a);
     const k = t * t * (3 - 2 * t);
     const { w, h, cols } = GRID[this.kind];
-    const { half, near, cams } = PATH[this.kind];
+    const { near, cams } = PATH[this.kind];
     const W = this.canvas.width;
     const H = this.canvas.height;
-    const fill = W / H / (half[0] / half[1]);
     const me = eye(cams, this.x);
+    const fill = W / H / (me[7] / me[8]);
+    const hung = 1 - 2 * ANCHOR[this.kind];
     const R = turn(me);
 
     gl.viewport(0, 0, W, H);
@@ -304,8 +308,8 @@ export class Stage {
     gl.uniform1i(this.u.uDepth, 1);
     gl.uniform1i(this.u.uPhoto, 0);
     gl.uniform2i(this.u.uGrid, w, h);
-    gl.uniform2f(this.u.uHalf, half[0], half[1]);
-    gl.uniform2f(this.u.uCover, fill > 1 ? 1 : 1 / fill, fill > 1 ? fill : 1);
+    gl.uniform3f(this.u.uTo, me[7], me[8], me[9]);
+    gl.uniform3f(this.u.uCover, fill > 1 ? 1 : 1 / fill, fill > 1 ? fill : 1, fill > 1 ? (1 - fill) * hung : 0);
     gl.uniform1f(this.u.uNear, near);
     gl.clearColor(0, 0, 0, 0);
     [a, b].forEach((i, n) => {
@@ -319,6 +323,7 @@ export class Stage {
       for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m.push(R[0][r] * Q[0][c] + R[1][r] * Q[1][c] + R[2][r] * Q[2][c]);
       gl.uniformMatrix3fv(this.u.uTurn, false, m);
       gl.uniform3f(this.u.uMove, R[0][0] * d[0] + R[1][0] * d[1] + R[2][0] * d[2], R[0][1] * d[0] + R[1][1] * d[1] + R[2][1] * d[2], R[0][2] * d[0] + R[1][2] * d[1] + R[2][2] * d[2]);
+      gl.uniform3f(this.u.uFrom, from[7], from[8], from[9]);
       gl.uniform2i(this.u.uTile, (i % cols) * w, Math.floor(i / cols) * h);
       gl.bindTexture(gl.TEXTURE_2D, this.photos.get(i)!);
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0);

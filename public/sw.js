@@ -14,7 +14,7 @@ const VERSION = BUILD.indexOf("__NOCTURNE") === 0 ? new URL(self.location.href).
 const PAGES = "nocturne-pages-" + VERSION;
 const ASSETS = "nocturne-assets-" + VERSION;
 const SCOPE = new URL(self.registration.scope).pathname;
-const FOREVER = ["_next/static/", "fonts/", "scene/", "landing/walk/", "icons/"].map((p) => SCOPE + p);
+const FOREVER = ["_next/static/", "fonts/", "scene/", "landing/way/", "icons/"].map((p) => SCOPE + p);
 const START = SCOPE + "tonight/";
 /** How long a page request waits for the network before the cached copy is used. */
 const NETWORK_TIMEOUT_MS = 3000;

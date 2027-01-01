@@ -153,7 +153,7 @@ export default function TonightPage() {
     setWalked(true);
     setReady(true);
     writeIssued(null);
-    setTimeout(() => platform.current?.board(go), 420);
+    setTimeout(() => platform.current?.board(go), 160);
   }
 
   function issue() {
@@ -263,7 +263,7 @@ export default function TonightPage() {
       )}
 
       {!aboard && (
-        <Platform ref={platform} near={issuing === "out" && hasTicket}>
+        <Platform ref={platform} near={issuing !== "choose" && hasTicket}>
           <h1 className="sr-only">{t("shell.tonight")}</h1>
           <div className={`${dark} absolute left-5 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] right-5 sm:left-8 lg:bottom-9 lg:left-[6%] lg:right-auto lg:top-auto lg:w-[24rem]`}>
             {dated("w-fit")}

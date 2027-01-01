@@ -125,6 +125,7 @@ function Hero({ c, href }: { c: LandingCopy; href: string }) {
     <section className="sticky top-0 h-dvh overflow-hidden">
       <picture>
         { }
+        <source media={UPRIGHT} srcSet={frameSrc("p", 0)} />
         <img src={frameSrc("d", 0)} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full origin-[60%_40%] animate-[approach_26s_ease-out_both] object-cover object-[38%_50%]" />
       </picture>
       <div className="absolute inset-0 bg-[linear-gradient(rgb(8_9_10/0.5),rgb(8_9_10/0.1)_30%,rgb(8_9_10/0.45)_52%,rgb(8_9_10/0.94))]" />
@@ -225,9 +226,9 @@ function End({ c, href }: { c: LandingCopy; href: string }) {
   return (
     <section ref={ref} className="relative grid h-dvh place-items-center overflow-hidden bg-night-950 text-center">
       <picture>
-        <source media={UPRIGHT} srcSet={frameSrc("p", 17)} />
+        <source media={UPRIGHT} srcSet={frameSrc("p", 12)} />
           { }
-        <img src={frameSrc("d", 17)} alt="" loading="lazy" className={`absolute inset-0 h-full w-full object-cover object-[58%_50%] transition-[opacity,transform] duration-[3200ms] ease-[var(--ease-glide)] ${seen ? "opacity-70" : "scale-110 opacity-0"}`} />
+        <img src={frameSrc("d", 12)} alt="" loading="lazy" className={`absolute inset-0 h-full w-full object-cover object-[58%_50%] transition-[opacity,transform] duration-[3200ms] ease-[var(--ease-glide)] ${seen ? "opacity-70" : "scale-110 opacity-0"}`} />
       </picture>
       <div className="absolute inset-0 bg-[linear-gradient(#08090a,transparent_35%,transparent_60%,rgb(8_9_10/0.9))]" />
       <div className={`relative px-6 transition-[opacity,transform] delay-500 duration-[1400ms] ease-[var(--ease-glide)] ${seen ? "" : "translate-y-8 opacity-0"}`}>

@@ -2,7 +2,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 /** The cloth cut out of each photograph: both curtains side by side in one picture, measured in the photograph's pixels. */
 const CLOTH = {
-  p: { w: 105, top: 203, h: 1053, W: 900, swing: 0.8 },
+  p: { w: 104.2, top: 204.2, h: 1050.8, W: 900, swing: 0.8 },
   d: { w: 340, top: 0, h: 1150, W: 2400, swing: 1 },
 };
 type Size = keyof typeof CLOTH;
@@ -255,7 +255,7 @@ class Curtains {
     if (this.cloth[size]) return;
     const img = new Image();
     img.decoding = "async";
-    img.src = `${BASE}/scene/cloth_${size}.webp`;
+    img.src = `${BASE}/scene/night/cloth_${size}.webp`;
     img
       .decode()
       .then(() => {

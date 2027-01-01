@@ -2,28 +2,24 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { sfx } from "@/audio/sfx";
-import { frameSrc, Stage } from "@/components/landing/stage";
-import { PLATES, PORTRAIT_BELOW } from "@/components/window/plates";
+import { frameSrc, FRAMES, Stage } from "@/components/landing/stage";
+import { PORTRAIT_BELOW } from "@/components/window/plates";
 import { useI18n } from "@/i18n";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 
-/** Where you stand: back along the platform, in front of the open door, by the window. */
+/** Where you stand: back along the platform, and by the window. */
 const BACK = 0;
-const DOOR = 15;
-const SEAT = 35;
-/** Milliseconds: up to the door, from the door to the seat, and the dissolve into it. */
-const UP = 2800;
-const IN = 3100;
-const OUT = 760;
+const SEAT = FRAMES - 1;
+/** As far as you have strolled by the time the ticket is torn, and how long that takes if nobody tears it. */
+const STROLL = 3.4;
+const STROLLING = 11000;
+/** From the platform to the seat, in one go. */
+const IN = 6400;
+/** The last picture is the seat itself: only the glass and the curtains come alive under it. */
+const OUT = 520;
 const SKIP = 420;
-
-/** Where the glass is in the last photograph, as parts of it: left, top, right, bottom. */
-const LAST = {
-  d: { w: 1281, h: 720, glass: [0.2685, 0.2958, 0.7315, 0.6986] },
-  p: { w: 640, h: 1281, glass: [0.2703, 0.3607, 0.7313, 0.6401] },
-} as const;
 /** Without the means to draw the way between them: three photographs, one into the next. */
-const STILLS = [BACK, DOOR, 30];
+const STILLS = [BACK, 11, SEAT];
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => {
@@ -41,18 +37,6 @@ function glide(u: number, a = 0.3, b = 0.5) {
 
 const kindOf = (el: HTMLElement): "d" | "p" => (el.clientWidth / el.clientHeight < PORTRAIT_BELOW ? "p" : "d");
 
-/** How the last photograph is stretched and moved for its glass to lie on the glass of the seat. */
-function onto(kind: "d" | "p", W: number, H: number) {
-  const { w, h, glass } = LAST[kind];
-  const k = Math.max(W / w, H / h);
-  const [x, y] = [(W - w * k) / 2 + glass[0] * w * k, (H - h * k) / 2 + glass[1] * h * k];
-  const seat = PLATES[kind];
-  const s = Math.max(W / seat.w, H / seat.h);
-  const sx = ((seat.glass[2] - seat.glass[0]) * s) / ((glass[2] - glass[0]) * w * k);
-  const sy = ((seat.glass[3] - seat.glass[1]) * s) / ((glass[3] - glass[1]) * h * k);
-  return { sx, sy, x: (W - seat.w * s) / 2 + seat.glass[0] * s - x * sx, y: (H - seat.h * s) * seat.anchor + seat.glass[1] * s - y * sy };
-}
-
 export interface PlatformHandle {
   /** Through the door and to the seat; `seated` once the view is the seat's own. */
   board(seated: () => void): void;
@@ -60,9 +44,9 @@ export interface PlatformHandle {
 
 /**
  * The platform before the first departure of the night, with the train
- * standing at it. With a ticket in hand (`near`) you walk up to the door;
- * boarding goes on through it, and dissolves into the seat underneath with
- * the glass in the same place. A tap cuts that short.
+ * standing at it. Once a ticket is on its way (`near`) you begin to stroll;
+ * tearing it, the same walk gathers pace, through the door and to the seat,
+ * and ends on the very picture that lies underneath. A tap cuts it short.
  */
 export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; near: boolean; children: ReactNode }) {
   const { t } = useI18n();
@@ -70,9 +54,8 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const veil = useRef<HTMLDivElement>(null);
-  const [first] = useState(near ? DOOR : BACK);
   const [plain, setPlain] = useState(false);
-  const [still, setStill] = useState(near ? 1 : 0);
+  const [still, setStill] = useState(0);
   const [boarding, setBoarding] = useState(false);
   const walk = useRef<{ up: () => void; board: (seated: () => void) => void; skip: () => void } | null>(null);
 
@@ -92,10 +75,10 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
     let canvas: HTMLCanvasElement | null = null;
     let kind = kindOf(el);
     let raf = 0;
-    let x = first;
+    let x = BACK;
     let shown = false;
-    /** A walk under way: from, to, how long, how fast it began, when. */
-    let go: { from: number; to: number; len: number; v: number; t0: number } | null = null;
+    /** A walk under way: from, to, how long, how fast it began, how long it has been going. */
+    let go: { from: number; to: number; len: number; v: number; t: number; a: number; b: number } | null = null;
     let speed = 0;
     let last = 0;
     let want = false;
@@ -107,15 +90,6 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
     const timers: ReturnType<typeof setTimeout>[] = [];
 
     const ready = (to: number) => !!stage?.fetched(Math.floor(x), to);
-    const place = (z: number) => {
-      if (!canvas || !veil.current) return;
-      const m = onto(kind, el.clientWidth, el.clientHeight);
-      // Growing evenly, about the one point that stays where it is.
-      const [sx, sy] = [m.sx ** z, m.sy ** z];
-      const part = (s: number, whole: number) => (Math.abs(whole - 1) < 1e-3 ? z : (s - 1) / (whole - 1));
-      canvas.style.transform = z ? `matrix(${sx},0,0,${sy},${m.x * part(sx, m.sx)},${m.y * part(sy, m.sy)})` : "";
-      veil.current.style.opacity = String(0.2 * z);
-    };
     const finish = () => {
       clearTimeout(limit);
       cancelAnimationFrame(raf);
@@ -129,24 +103,34 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
       raf = 0;
       let moving = false;
       if (go) {
-        if (!go.t0) go.t0 = last = now;
-        const u = clamp((now - go.t0) / go.len);
-        const at = go.from + (go.to - go.from) * glide(u) + go.v * go.len * u * (1 - u) ** 3;
-        if (now > last) speed = (at - x) / (now - last);
+        // A stutter is walked off, not jumped over, and nobody walks into a picture that isn't there yet.
+        const dt = last ? Math.min(110, now - last) : 0;
         last = now;
-        x = at;
+        const g = go;
+        const way = (t: number) => {
+          const u = clamp(t / g.len);
+          return g.from + (g.to - g.from) * glide(u, g.a, g.b) + g.v * g.len * u * (1 - u) ** 3;
+        };
+        const at = way(g.t + dt);
+        if (stage?.has(Math.ceil(at)) && stage.has(Math.floor(at))) {
+          g.t += dt;
+          if (dt) speed = (at - x) / dt;
+          x = at;
+        }
+        const u = clamp(g.t / g.len);
         moving = u < 1;
         if (inside) {
-          place(smooth((u - 0.4) / 0.6));
-          if (!shut && u > 0.72) {
+          // The shade of the compartment comes over you on the way in.
+          if (veil.current) veil.current.style.opacity = String(smooth((u - 0.35) / 0.5));
+          if (!shut && u > 0.74) {
             shut = true;
             sfx.play("doorLock", { volume: 0.7 });
           }
-          if (!fade.t0 && u >= 1 - OUT / go.len) fade = { len: OUT, t0: now };
+          if (!fade.t0 && u >= 0.95) fade = { len: OUT, t0: now };
         }
         if (!moving) {
           go = null;
-          speed = 0;
+          speed = last = 0;
         }
       }
       const more = stage?.draw(x / SEAT) ?? false;
@@ -154,9 +138,9 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
         shown = true;
         canvas.style.opacity = "1";
       }
-      if (want && ready(DOOR)) {
+      if (want && ready(Math.ceil(STROLL))) {
         want = false;
-        go = { from: x, to: DOOR, len: UP, v: 0, t0: 0 };
+        go = { from: x, to: STROLL, len: STROLLING, v: 0, t: 0, a: 0.18, b: 0.7 };
         moving = true;
       }
       if (fade.t0) {
@@ -172,7 +156,7 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
     };
     const fit = () => {
       if (!stage) return;
-      const k = Math.min(1.5, window.devicePixelRatio || 1, 1680 / Math.max(el.clientWidth, el.clientHeight));
+      const k = Math.min(2, window.devicePixelRatio || 1, 2340 / Math.max(el.clientWidth, el.clientHeight));
       stage.resize(Math.round(el.clientWidth * k), Math.round(el.clientHeight * k));
       stage.draw(x / SEAT);
       wake();
@@ -180,14 +164,14 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
     const open = () => {
       kind = kindOf(el);
       canvas = document.createElement("canvas");
-      canvas.className = "absolute inset-0 h-full w-full origin-top-left transition-opacity duration-500";
+      canvas.className = "absolute inset-0 h-full w-full transition-opacity duration-500";
       canvas.style.opacity = "0";
       shown = false;
       box.replaceChildren(canvas);
       stage = Stage.open(canvas, kind, wake);
       if (!stage) setPlain(true);
       // The way only leads on: unpack what comes next before what is behind.
-      else stage.lead = 4;
+      else stage.lead = 2;
       fit();
     };
     const dissolve = (len: number) => {
@@ -197,8 +181,7 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
 
     walk.current = {
       up() {
-        if (reduced || x >= DOOR || seated) return;
-        if (!stage) return setStill(1);
+        if (reduced || x > BACK || go || seated || !stage) return;
         want = true;
         wake();
       },
@@ -207,11 +190,11 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
         want = false;
         inside = true;
         // In a tab put away nothing moves, but the train doesn't wait for it.
-        limit = setTimeout(finish, IN + UP + 2500);
+        limit = setTimeout(finish, IN + 6000);
         if (reduced) return dissolve(500);
         sfx.play("doors", { volume: 0.7 });
         if (stage && shown && ready(SEAT)) {
-          go = { from: x, to: SEAT, len: IN + (UP * Math.max(0, DOOR - x)) / DOOR, v: speed, t0: 0 };
+          go = { from: x, to: SEAT, len: IN, v: speed, t: 0, a: 0.28, b: 0.46 };
           return wake();
         }
         if (stage) return dissolve(900);
@@ -247,7 +230,7 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
       if (stage) canvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
       box.replaceChildren();
     };
-  }, [first, reduced]);
+  }, [reduced]);
 
   useEffect(() => {
     if (near) walk.current?.up();
@@ -256,18 +239,19 @@ export function Platform({ ref, near, children }: { ref: Ref<PlatformHandle>; ne
   return (
     <div ref={root} className="absolute inset-0 z-10 overflow-hidden bg-night-950">
       {STILLS.map((n, i) =>
-        n === first || plain ? (
+        n === BACK || plain ? (
           <picture key={n}>
             <source media="(max-aspect-ratio: 4/5)" srcSet={frameSrc("p", n)} />
-            <img src={frameSrc("d", n)} alt="" className={`absolute inset-0 h-full w-full object-cover ${plain ? "transition-opacity duration-1000" : ""}`} style={plain ? { opacity: i <= still ? 1 : 0 } : undefined} />
+            <img src={frameSrc("d", n)} alt="" className={`absolute inset-0 h-full w-full object-cover object-[50%_0%] [@media(min-aspect-ratio:4/5)]:object-[50%_55%] ${plain ? "transition-opacity duration-1000" : ""}`} style={plain ? { opacity: i <= still ? 1 : 0 } : undefined} />
           </picture>
         ) : null,
       )}
       <div ref={host} className="absolute inset-0" aria-hidden />
-      <div ref={veil} className="pointer-events-none absolute inset-0 bg-black opacity-0" aria-hidden />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(6_6_7/0.55),transparent_30%,transparent_52%,rgb(6_6_7/0.82))]" aria-hidden />
-      {/* the lamps of the canopy, turned down behind the lettering on upright screens */}
-      <div className={`pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(6_6_7/0.86)_24%,rgb(6_6_7/0.6)_36%,transparent_50%)] transition-opacity duration-1000 lg:hidden ${boarding ? "opacity-0" : ""}`} aria-hidden />
+      {/* the same shade the seat has */}
+      <div ref={veil} className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(6_6_7/0.62),transparent_17%,transparent_58%,rgb(6_6_7/0.8))] opacity-0" aria-hidden />
+      <div className={`pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(6_6_7/0.5),transparent_30%,transparent_52%,rgb(6_6_7/0.78))] transition-opacity duration-[2400ms] ${boarding ? "opacity-0" : ""}`} aria-hidden />
+      {/* the lamps of the canopy, turned down behind the lettering */}
+      <div className={`pointer-events-none absolute inset-0 bg-[linear-gradient(rgb(6_6_7/0.62)_26%,rgb(6_6_7/0.42)_38%,transparent_50%)] transition-opacity duration-[1600ms] lg:bg-[radial-gradient(44%_78%_at_8%_100%,rgb(6_6_7/0.86)_30%,transparent)] ${boarding ? "opacity-0" : ""}`} aria-hidden />
       {children}
       {boarding && <button type="button" aria-label={t("onboarding.skip")} onClick={() => walk.current?.skip()} className="absolute inset-0 z-30 cursor-default" />}
     </div>

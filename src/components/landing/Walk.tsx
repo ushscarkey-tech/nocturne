@@ -64,8 +64,8 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
       if (!raf) raf = requestAnimationFrame(step);
     };
     const fit = () => {
-      // The photographs are 1280 wide: more than this only costs time.
-      const k = Math.min(1.5, window.devicePixelRatio || 1, 1680 / Math.max(box.clientWidth, box.clientHeight));
+      // No finer than the photographs themselves.
+      const k = Math.min(2, window.devicePixelRatio || 1, 2340 / Math.max(box.clientWidth, box.clientHeight));
       const w = Math.round(box.clientWidth * k);
       const h = Math.round(box.clientHeight * k);
       if (!stage || !w || !h || size === `${w} ${h}`) return;
@@ -111,7 +111,7 @@ export function Walk({ c, href }: { c: LandingCopy; href: string }) {
       <div className="sticky top-0 h-dvh overflow-hidden bg-night-950">
         <picture>
           <source media={UPRIGHT} srcSet={frameSrc("p", 0)} />
-          <img src={frameSrc("d", 0)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={frameSrc("d", 0)} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_0%] [@media(min-aspect-ratio:4/5)]:object-[50%_55%]" />
         </picture>
         <div ref={host} className="absolute inset-0" aria-hidden />
         <div className="absolute inset-0 bg-[linear-gradient(rgb(8_9_10/0.55),transparent_24%,transparent_52%,rgb(8_9_10/0.82))]" />

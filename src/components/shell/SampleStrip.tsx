@@ -31,7 +31,8 @@ export function SampleStrip() {
   if (!on) return null;
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-50 bg-[#d8b988] pt-[env(safe-area-inset-top)] text-ink">
+      {/* Not quite opaque: behind a solid bar Chromium trims the canvases it covers at the wrong end, and the curtains lose their hem. */}
+      <div className="fixed inset-x-0 top-0 z-50 bg-[#d8b988] opacity-[0.999] pt-[env(safe-area-inset-top)] text-ink">
         <div className="mx-auto flex h-11 max-w-[74rem] items-center justify-between gap-3 pl-5 pr-2 text-[0.9375rem] lg:px-10">
           <p role="status" className="min-w-0 break-keep leading-tight">
             {t("shell.sample.on")}

@@ -131,9 +131,9 @@ export function TrainWindow({
         className={`absolute left-[var(--gx)] top-[var(--gy)] -z-20 h-[var(--gh)] w-[var(--gw)] ${failed ? "bg-[linear-gradient(#111a2e,#2b2320)]" : ""}`}
       />
       <picture>
-        {!framed && <source media="(max-aspect-ratio: 4/5)" srcSet={`${BASE}/scene/${cloth ? "bare" : "seat"}_p.webp`} />}
+        {!framed && <source media="(max-aspect-ratio: 4/5)" srcSet={`${BASE}/scene/night/${cloth ? "bare" : "seat"}_p.webp`} />}
         <img
-          src={`${BASE}/scene/${cloth ? "bare" : "seat"}_d.webp`}
+          src={`${BASE}/scene/night/${cloth ? "bare" : "seat"}_d.webp`}
           alt=""
           decoding="sync"
           fetchPriority="high"
