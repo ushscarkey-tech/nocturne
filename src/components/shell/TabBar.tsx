@@ -66,7 +66,7 @@ export function TabBar() {
                         haptic("press");
                         sfx.play("key", { volume: 0.3 });
                       }}
-                      className={`grid h-full place-items-center text-[0.9375rem] transition-colors duration-500 ${on ? "text-paper" : "text-mist hover:text-paper"}`}
+                      className={`grid h-full place-items-center whitespace-nowrap text-[0.9375rem] max-[359px]:text-[0.875rem] max-[359px]:tracking-[-0.06em] transition-colors duration-500 ${on ? "text-paper" : "text-mist hover:text-paper"}`}
                     >
                       {t(s.key)}
                     </Link>

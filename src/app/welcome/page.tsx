@@ -16,6 +16,7 @@ import { LOCALES, rememberLocale, useI18n, type MessageKey } from "@/i18n";
 import { clearGoalDraft, readGoalDraft } from "@/lib/goal-draft";
 import { finishOnboarding, setWeeklyWindows, updateProfile } from "@/state/actions";
 import { enterSample } from "@/state/session";
+import { useData } from "@/state/store";
 
 const PROBLEM: Record<WindowProblem, MessageKey> = {
   missing: "service.problemMissing",
@@ -40,7 +41,9 @@ const hoursOf = (windows: [string, string][]): Hours[] => windows.map(([start, e
 export default function WelcomePage() {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const [step, setStep] = useState<"when" | "goal" | "task">("when");
+  // Someone already set up (the front page's planner leads here) keeps the hours they have.
+  const settled = useData().profile.onboardedAt !== null;
+  const [step, setStep] = useState<"when" | "goal" | "task">(settled ? "goal" : "when");
   const [hours, setHours] = useState<Hours[]>(() => hoursOf(PRESETS[0].windows));
   const [error, setError] = useState<string | null>(null);
   // The page renders only in the browser (DataGate), so storage can be read at once.
@@ -65,14 +68,14 @@ export default function WelcomePage() {
   return (
     <>
       <Place name="tasks" />
-      <main className="relative mx-auto min-h-dvh w-full max-w-xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[calc(var(--strip)+max(1rem,env(safe-area-inset-top)))] sm:pt-10">
+      <main className="relative mx-auto min-h-dvh w-full max-w-xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[calc(var(--strip)+max(1rem,env(safe-area-inset-top)))] sm:pt-[calc(2.5rem+var(--strip))]">
       <div className="flex h-11 items-center justify-between">
         {step === "when" ? (
           <span className="font-sign text-[0.9375rem] font-light tracking-[0.34em] text-paper-dim">NOCTURNE</span>
         ) : (
           <button
             type="button"
-            onClick={() => setStep(step === "task" ? "goal" : "when")}
+            onClick={() => (step === "task" ? setStep("goal") : settled ? router.replace("/tonight") : setStep("when"))}
             className="-ml-1 inline-flex min-h-11 items-center gap-1 text-[0.9375rem] text-mist hover:text-paper"
           >
             <Icon name="back" size={18} /> {t("common.back")}

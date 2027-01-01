@@ -10,6 +10,7 @@ import { newId } from "@/core/ids";
 import * as ops from "@/core/ops";
 import { applyRescue, type RescueStep } from "@/core/rescue";
 import { sessionsOn } from "@/core/sessions";
+import { routeOf } from "@/core/sessions";
 import { serviceDate } from "@/core/time";
 import type {
   CarriageId,
@@ -302,7 +303,20 @@ function run(fn: (d: NocturneData, now: Date) => engine.EngineResult) {
   commit(data, change);
 }
 
-export const board = (focus: FocusLevel, carriage: CarriageId) => run((d, now) => engine.board(d, { focus, carriage }, now));
+/** What the ticket says of the night: the work ahead in order, and when it ends. */
+function ahead(d: NocturneData, now: Date) {
+  const left = routeOf(d.sessions, serviceDate(now)).filter((s) => s.status === "planned" || s.status === "active");
+  return { work: left.map((s) => s.taskId).join(), end: Date.parse(left.at(-1)?.plannedEnd ?? "") };
+}
+
+/** Board. Leaving with the route the ticket already shows is no route change, whatever the minute on the clock. */
+export const board = (focus: FocusLevel, carriage: CarriageId) =>
+  run((d, now) => {
+    const r = engine.board(d, { focus, carriage }, now);
+    if (!r.change) return r;
+    const [a, b] = [ahead(d, now), ahead(r.data, now)];
+    return a.work === b.work && Math.abs(a.end - b.end) < 10 * 60_000 ? { ...r, change: null } : r;
+  });
 export const arrive = () => run((d, now) => engine.arrive(d, now));
 export const finishEarly = (wholeTask: boolean) => run((d, now) => engine.finishEarly(d, now, wholeTask));
 export const needMoreTime = (minutes: number) => run((d, now) => engine.needMoreTime(d, now, minutes));

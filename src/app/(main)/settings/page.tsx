@@ -245,9 +245,9 @@ function BackupData({ onError }: { onError: (message: string | null) => void }) 
   const [pending, setPending] = useState<{ text: string; tasks: number } | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="flex min-h-[3.75rem] items-center justify-between gap-4">
+    <div className="flex min-h-[3.75rem] flex-wrap items-center justify-between gap-x-4 py-2">
       <span>{t("settings.backup")}</span>
-      <span className="flex gap-5">
+      <span className="flex flex-wrap gap-x-5">
         <Button variant="ghost" size="sm" className="!px-0" onClick={() => downloadText(backupFileName(), exportBackup(data))}>
           {t("settings.export")}
         </Button>

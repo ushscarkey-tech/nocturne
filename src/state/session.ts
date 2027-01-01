@@ -1,10 +1,11 @@
 "use client";
 
 import { newId } from "@/core/ids";
+import { replan } from "@/core/ops";
 import { withoutSample } from "@/core/sample";
 import { createEmptyData, createSeedData, defaultWindows } from "@/core/seed";
 import { detectLocale } from "@/i18n";
-import { COLLECTIONS } from "@/data/repository";
+import { applyChanges, COLLECTIONS, type ChangeSet } from "@/data/repository";
 import { PROFILE_DEFAULTS, type NocturneData } from "@/core/types";
 import { parseBackup, rekey } from "@/data/backup";
 import { cloudKind, getCloud, isCloudConfigured } from "@/data/cloud";
@@ -12,7 +13,7 @@ import { describeLoadError, describeSaveError } from "@/data/errors";
 import { clearCloudCaches, CorruptDataError, LocalRepository, storageAvailable } from "@/data/local";
 import { MemoryRepository } from "@/data/memory";
 import { ensureToday, updateProfile } from "./actions";
-import { settled, useStore } from "./store";
+import { settled, unsaved, useStore } from "./store";
 
 const MODE_KEY = "nocturne:mode";
 /** Set while this browser is looking around with example data. */
@@ -52,12 +53,23 @@ function endSample() {
   sampleRepo().clear();
 }
 
+/** What only this tab has of the traveller's own, held while they look around: data where storage is refused, changes that could not be saved. */
+let ownMemory: MemoryRepository | null = null;
+let ownUnsaved: { id: string; changes: ChangeSet } | null = null;
+
 /** Look around with example data, leaving everything of the traveller's own where it is. */
 export async function enterSample() {
   const store = useStore.getState();
-  const own = store.data?.profile;
-  const seeded = createSeedData(new Date(), { ...own, onboardedAt: new Date().toISOString() }, own?.locale ?? detectLocale());
+  store.retrySync();
   await settled();
+  const now = useStore.getState();
+  // Pressed twice, or signed out while waiting.
+  if (now.sample || now.repo !== store.repo) return;
+  const own = now.data?.profile;
+  const changes = unsaved();
+  ownUnsaved = own && changes ? { id: own.id, changes } : null;
+  const seeded = createSeedData(new Date(), { ...own, onboardedAt: new Date().toISOString() }, own?.locale ?? detectLocale());
+  ownMemory = now.repo instanceof MemoryRepository ? now.repo : null;
   let repo: LocalRepository | MemoryRepository = sampleRepo();
   try {
     await repo.replaceAll(seeded);
@@ -78,7 +90,7 @@ export async function leaveSample() {
   const { sample, data } = useStore.getState();
   if (!sample) {
     // Examples loaded into their own data, as it used to be done.
-    if (data) useStore.getState().commit(withoutSample(data));
+    if (data) useStore.getState().commit(replan(withoutSample(data), "initial", new Date()).data);
     return;
   }
   const locale = data?.profile.locale;
@@ -161,9 +173,10 @@ async function doBootstrap(): Promise<BootResult> {
       const user = await cloud.currentUser();
       // Signed out elsewhere or expired: ask again (with a way to carry on locally).
       if (!user) return "login";
-      const repo = cloud.repository(user.id, (error) =>
-        useStore.setState({ syncError: describeSaveError(error, useStore.getState().data?.profile.locale) }),
-      );
+      const repo = cloud.repository(user.id, (error) => {
+        // Not while looking around: the notice would be about data that isn't on screen.
+        if (useStore.getState().repo === repo) useStore.setState({ syncError: describeSaveError(error, useStore.getState().data?.profile.locale) });
+      });
       store.begin("cloud", repo);
       let data: NocturneData | null = await repo.load();
       if (!data) {
@@ -193,9 +206,10 @@ async function doBootstrap(): Promise<BootResult> {
       useStore.getState().ready(data);
     } else if (!storageAvailable()) {
       // The browser refuses storage: work from memory, with a banner saying nothing is kept.
-      const repo = new MemoryRepository();
+      const repo = ownMemory ?? new MemoryRepository();
+      ownMemory = null;
       store.begin("demo", repo);
-      const data = emptyLocalData();
+      const data = (await repo.load()) ?? emptyLocalData();
       await repo.replaceAll(data);
       useStore.getState().ready(data);
     } else {
@@ -224,6 +238,9 @@ async function doBootstrap(): Promise<BootResult> {
       // Full storage: carry on, with the "Not saved" notice; the next change tries again.
       if (firstWrite) useStore.setState({ syncError: describeSaveError(firstWrite, data.profile.locale) });
     }
+    const { data: own } = useStore.getState();
+    if (own && ownUnsaved?.id === own.profile.id) useStore.getState().commit(applyChanges(own, ownUnsaved.changes));
+    ownUnsaved = null;
     ensureToday();
     return "ready";
   } catch (e) {
@@ -355,6 +372,7 @@ export async function signOut() {
 
 /** Erase what this browser holds and start over, empty. */
 export async function resetDemo() {
+  endSample();
   const repo = new LocalRepository("demo");
   repo.clear();
   useStore.getState().reset();

@@ -11,7 +11,7 @@ export function SyncStatus() {
   return (
     <p
       role="alert"
-      className="fixed left-1/2 top-3 z-40 -translate-x-1/2 rounded-lg border border-signal/40 bg-night-850 px-4 py-1.5 text-[0.8125rem] text-signal"
+      className="fixed left-1/2 top-[calc(var(--strip)+max(0.75rem,env(safe-area-inset-top)))] z-40 -translate-x-1/2 rounded-lg border border-signal/40 bg-night-850 px-4 py-1.5 text-[0.8125rem] text-signal"
     >
       {t("shell.notSaved", { error: syncError })}
     </p>

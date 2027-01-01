@@ -63,6 +63,16 @@ const rail = {
   "rail.rode": "So far",
   "rail.short": "{min} short",
   "rail.stopRepeat": "Stop repeating",
+  "rail.issue": "Issue ticket",
+  "rail.again": "Choose again",
+  "rail.stops": "{n} stops",
+  "rail.seat": "Car {car}, {seat}",
+  "rail.dial.condition": "Feeling",
+  "rail.dial.sound": "Sound",
+  "rail.car.quiet": "Quiet",
+  "rail.car.rain": "Rain",
+  "rail.car.tunnel": "Tunnel",
+  "rail.car.moon": "Night",
 };
 
 export default rail;

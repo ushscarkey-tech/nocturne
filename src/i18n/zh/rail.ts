@@ -64,6 +64,16 @@ const rail: Partial<Record<keyof typeof source, string>> = {
   "rail.rode": "以往乘车",
   "rail.short": "差{min}",
   "rail.stopRepeat": "停止重复",
+  "rail.issue": "出票",
+  "rail.again": "重新选择",
+  "rail.stops": "{n} 站",
+  "rail.seat": "{car}车 {seat}",
+  "rail.dial.condition": "状态",
+  "rail.dial.sound": "声音",
+  "rail.car.quiet": "安静",
+  "rail.car.rain": "雨声",
+  "rail.car.tunnel": "隧道",
+  "rail.car.moon": "远夜",
 };
 
 export default rail;

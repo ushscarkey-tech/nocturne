@@ -83,7 +83,7 @@ export function DataGate({ children, onboarding = false }: { children: ReactNode
 
   return (
     <>
-      <JourneyDaemon />
+      <JourneyDaemon key={`${repo?.kind} ${sample}`} />
       <SampleStrip />
       {repo?.kind === "memory" && !sample && (
         <p
@@ -190,14 +190,15 @@ function Recovery() {
  * depart. A tab going to the background hands the job to a visible one;
  * the others follow its writes through storage events.
  */
-function useJourneyLeader(shared: boolean): boolean {
+function useJourneyLeader(shared: boolean, sample: boolean): boolean {
   const [leader, setLeader] = useState(() => !shared || typeof navigator === "undefined" || !navigator.locks);
 
   useEffect(() => {
     const locks = navigator.locks;
     // Tabs that don't share data (storage blocked) each keep their own night.
     if (!locks || !shared) return;
-    const NAME = "nocturne:journey-daemon";
+    // A tab looking around with examples has a night of its own, and so do the tabs that are not.
+    const NAME = `nocturne:journey-daemon${sample ? ":sample" : ""}`;
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(NAME) : null;
     let release: (() => void) | null = null;
     let controller: AbortController | null = null;
@@ -244,7 +245,7 @@ function useJourneyLeader(shared: boolean): boolean {
       controller?.abort();
       (release as (() => void) | null)?.();
     };
-  }, [shared]);
+  }, [shared, sample]);
 
   return leader;
 }
@@ -258,7 +259,8 @@ function JourneyDaemon() {
   const lastDay = useRef(serviceDate(new Date()));
   const lastMinute = useRef(-1);
   const shared = useStore((s) => s.repo?.kind !== "memory");
-  const leader = useJourneyLeader(shared);
+  const sample = useStore((s) => s.sample);
+  const leader = useJourneyLeader(shared, sample);
 
   useEffect(() => {
     if (!leader) return;

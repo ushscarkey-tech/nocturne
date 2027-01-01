@@ -556,3 +556,17 @@ dialog[open]::backdrop {
   from { transform: translateY(36px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* The ticket machine's rollers push the ticket up out of the slot in four heavy steps. */
+@keyframes issue {
+  0% { transform: translate3d(0, 104%, 0); }
+  8% { transform: translate3d(0, 82%, 0); }
+  26% { transform: translate3d(0, 82%, 0); }
+  34% { transform: translate3d(0, 57%, 0); }
+  52% { transform: translate3d(0, 57%, 0); }
+  60% { transform: translate3d(0, 31%, 0); }
+  78% { transform: translate3d(0, 31%, 0); }
+  88% { transform: translate3d(0, -1.5%, 0); }
+  94% { transform: translate3d(0, 0.8%, 0); }
+  100% { transform: none; }
+}

@@ -64,6 +64,16 @@ const rail: Partial<Record<keyof typeof source, string>> = {
   "rail.rode": "지난 기록",
   "rail.short": "{min} 모자람",
   "rail.stopRepeat": "그만 반복하기",
+  "rail.issue": "승차권 발권",
+  "rail.again": "다시 고르기",
+  "rail.stops": "{n}정거장",
+  "rail.seat": "{car}호차 {seat}",
+  "rail.dial.condition": "컨디션",
+  "rail.dial.sound": "소리",
+  "rail.car.quiet": "조용함",
+  "rail.car.rain": "빗소리",
+  "rail.car.tunnel": "터널",
+  "rail.car.moon": "먼 밤",
 };
 
 export default rail;

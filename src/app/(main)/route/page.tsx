@@ -72,9 +72,9 @@ export default function RoutePage() {
       )}
 
       {!nightOver && summary.remaining > 0 && (
-        <div className="mt-8 flex items-center gap-6">
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
           <ButtonLink href={riding ? "/journey" : "/tonight"} variant="primary">
-            {t(riding ? "route.returnToJourney" : "rail.toSeat")}
+            {t(riding ? "route.returnToJourney" : "rail.issue")}
           </ButtonLink>
           <Button variant="ghost" size="sm" className="!px-0" onClick={() => setOptimizing(true)}>
             {t("route.optimizeRoute")}

@@ -5,7 +5,7 @@ import { routeOf } from "@/core/sessions";
 import { serviceDate } from "@/core/time";
 import type { DateKey, Message, NocturneData, RouteChange, StudySession } from "@/core/types";
 import { describeSaveError } from "@/data/errors";
-import { applyChanges, diffData, isEmptyChange, type Repository } from "@/data/repository";
+import { applyChanges, diffData, isEmptyChange, type ChangeSet, type Repository } from "@/data/repository";
 
 export type SessionMode = "demo" | "cloud";
 
@@ -117,7 +117,7 @@ export const useStore = create<StoreState & StoreActions>()((set, get) => ({
   begin(mode, repo, sample = false) {
     epoch += 1;
     saved = null;
-    set({ status: "loading", mode, repo, sample, error: null, recovery: null, data: null, undo: null });
+    set({ status: "loading", mode, repo, sample, error: null, recovery: null, data: null, notice: null, routeMemo: null, undo: null, syncError: null });
   },
 
   ready(data) {
@@ -253,8 +253,18 @@ function flush() {
   });
 }
 
-/** Resolves once every change made so far has been handed to the repository. */
-export const settled = () => queue;
+/** Resolves once every change made so far has been handed to the repository, retries included. */
+export async function settled() {
+  for (let last: unknown = null; last !== queue; ) await (last = queue);
+}
+
+/** Changes on screen that the repository has not taken (full storage, a refused write). */
+export function unsaved(): ChangeSet | null {
+  const { data } = useStore.getState();
+  if (!saved || !data || data === saved) return null;
+  const changes = diffData(saved, data);
+  return isEmptyChange(changes) ? null : changes;
+}
 
 /** Selector helper for components that only render once data is loaded. */
 export function useData(): NocturneData {

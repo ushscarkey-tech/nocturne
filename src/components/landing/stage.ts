@@ -95,6 +95,8 @@ export class Stage {
   private sides: { fb: WebGLFramebuffer; tex: WebGLTexture; z: WebGLRenderbuffer }[] = [];
   private dead = false;
   private x = 0;
+  /** How many photographs ahead of you to unpack first, when it is known which way you go. */
+  lead = 0;
 
   static open(canvas: HTMLCanvasElement, kind: Kind, wake: () => void): Stage | null {
     const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, powerPreference: "high-performance" });
@@ -202,7 +204,7 @@ export class Stage {
 
   /** Unpacks the photographs nearest to where you are, one on to the card per drawing. True while there is more to come. */
   private tend() {
-    const near = (i: number) => Math.abs(i - this.x);
+    const near = (i: number) => Math.abs(i - this.x - this.lead);
     const done = this.ready.sort((a, b) => near(b[0]) - near(a[0])).pop();
     if (done) {
       const [i, img] = done;
@@ -235,6 +237,18 @@ export class Stage {
       );
     }
     return this.ready.length > 0;
+  }
+
+  /** Whether the view at photograph `i` can be drawn as it should be. */
+  has(i: number) {
+    return !!this.depth && this.photos.has(i);
+  }
+
+  /** Whether everything between two photographs has arrived. */
+  fetched(from: number, to: number) {
+    if (!this.depth) return false;
+    for (let i = from; i <= to; i++) if (!this.files[i]) return false;
+    return true;
   }
 
   resize(w: number, h: number) {

@@ -17,7 +17,9 @@ export function SampleStrip() {
   const sample = useStore((s) => s.sample);
   const data = useStore((s) => s.data);
   const mixed = useMemo(() => !sample && !!data && hasSample(data), [sample, data]);
-  const [asking, setAsking] = useState(false);
+  // Someone who opens the setup page means to start their own plan: ask at once, or it would go into the examples.
+  const settingUp = pathname.startsWith("/welcome");
+  const [asking, setAsking] = useState(sample && settingUp);
   const on = sample || mixed;
 
   // The rest of the screen moves down to make room (--strip in globals.css).
@@ -31,17 +33,20 @@ export function SampleStrip() {
     <>
       <div className="fixed inset-x-0 top-0 z-50 bg-[#d8b988] pt-[env(safe-area-inset-top)] text-ink">
         <div className="mx-auto flex h-11 max-w-[74rem] items-center justify-between gap-3 pl-5 pr-2 text-[0.9375rem] lg:px-10">
-          <p role="status" className="min-w-0 truncate">
+          <p role="status" className="min-w-0 break-keep leading-tight">
             {t("shell.sample.on")}
           </p>
-          <button type="button" onClick={() => setAsking(true)} className="h-11 shrink-0 px-3 font-medium underline decoration-ink/40 underline-offset-4 hover:decoration-ink">
+          <button type="button" onClick={() => setAsking(true)} className="h-11 shrink-0 px-3 font-medium underline decoration-ink/40 underline-offset-4 hover:decoration-ink focus-visible:!outline-2 focus-visible:!-outline-offset-4 focus-visible:!outline-ink">
             {t("shell.sample.end")}
           </button>
         </div>
       </div>
       <Confirm
         open={asking}
-        onClose={() => setAsking(false)}
+        onClose={() => {
+          setAsking(false);
+          if (asking && sample && settingUp) router.replace("/tonight");
+        }}
         title={t("shell.sample.q")}
         body={t(sample ? "shell.sample.body" : "shell.sample.bodyMixed")}
         action={t("shell.sample.erase")}
@@ -49,7 +54,7 @@ export function SampleStrip() {
           setAsking(false);
           // They have looked around: on to setting up, not back to the introduction.
           markIntroSeen();
-          if (pathname !== "/tonight") router.replace("/tonight");
+          if (!settingUp && !pathname.startsWith("/tonight")) router.replace("/tonight");
           await leaveSample();
         }}
       />
