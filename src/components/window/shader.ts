@@ -106,12 +106,21 @@ vec3 water(vec2 p, float t){
 void main(){
   vec2 p=uv; float t=uTime;
   vec3 w=uRain>0.?water(p,t):vec3(0.);
-  float mask=texture(uMask,vec2(p.x,1.-p.y)).r;
-  float clear=smoothstep(.18,.62,mask);
-  float fog=uFog*(1.-clear)*(.86+.14*vn(p*vec2(5.,7.)))*(1.-.35*smoothstep(.72,1.,p.y));
+  // where a finger has been: an uneven edge, and a film of water left inside it
+  vec2 px=p*uRes/min(uRes.x,uRes.y);
+  vec2 wob=vec2(vn(px*34.)-.5,vn(px*34.+9.)-.5)*.007+vec2(vn(px*120.)-.5,vn(px*120.+5.)-.5)*.003;
+  vec2 mp=p+wob*min(uRes.x,uRes.y)/uRes;
+  float mask=texture(uMask,vec2(mp.x,1.-mp.y)).r;
+  float edge=vn(px*70.);
+  float clear=smoothstep(.16+.20*edge,.52+.22*edge,mask);
+  float film=.16*vn(px*vec2(90.,16.))+.14*smoothstep(.55,.9,vn(px*26.+3.));
+  clear*=1.-film;
+  // the rain is on the far side: written letters stay clean of it
+  w*=1.-.85*clear*uFog;
+  float fog=uFog*(1.-clear)*(.70+.20*vn(px*3.3)+.14*vn(px*9.))*(1.-.16*smoothstep(.52,.85,vn(px*vec2(30.,2.2))))*(1.-.35*smoothstep(.72,1.,p.y));
   float br=smoothstep(1.12,.62,length((p-vec2(.5,.56))/vec2(.60,.56))+.16*(vn(p*5.)-.5)+.05*(vn(p*23.)-.5));
   fog*=mix(1.,br,uBreath);
-  fog*=1.-.75*w.z*uRain;
+  fog*=1.-.10*w.z*uRain;
   vec3 sharp=outside(p+w.xy*.008*(1.-w.z),uRain>0.?.6:0.);
   vec3 c=sharp;
   if(w.z>.01){
@@ -122,14 +131,17 @@ void main(){
   if(fog>.003){
     float g=h2(floor(p*uRes*.75)); float fine=vn(p*uRes*.11);
     vec3 blur=outside(p+(vec2(g,fine)-.5)*.02,6.2);
-    vec3 haze=mix(vec3(.40,.415,.42),vec3(.56,.50,.42),smoothstep(.55,1.,p.y));
+    vec3 haze=mix(vec3(.52,.50,.46),vec3(.74,.64,.50),smoothstep(.45,1.05,p.y));
+    haze*=1.-.34*smoothstep(.25,.95,length((p-vec2(.5,.62))*vec2(1.25,1.5)));
     vec3 f=blur*.55+haze*(.74+.06*(fine-.5)+.05*(g-.5));
     // a wet lip where a finger pushed the water aside
     float lip=smoothstep(.10,.30,mask)*(1.-smoothstep(.30,.62,mask));
     f=f*(1.-.20*lip)+vec3(.9,.95,1.)*lip*.05;
     c=mix(c,f,fog);
   }
-  c*=mix(1.,.46,clear*uFog);
+  // through a wiped line the night stays dark: a passing lamp glows in it, never outshines the mist
+  float lit=max(c.r,max(c.g,c.b));
+  c*=mix(1.,.62/(1.+2.6*max(0.,lit-.16)),clear*uFog);
   // the lit cabin behind you
   vec3 rf=texture(uRefl,vec2(1.-p.x,p.y)).rgb; c+=rf*rf*uReflect*(1.-.6*fog);
   c*=.90+.10*smoothstep(0.,.05,min(min(p.x,1.-p.x),min(p.y,1.-p.y)));

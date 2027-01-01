@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLocale } from "@/i18n";
 import { usePrefersReducedMotion } from "@/lib/hooks";
+import { clothWidth, curtains } from "./curtains";
 import { pane, type Weather } from "./engine";
 import { setWidth, type Writing } from "./glass";
 import { PLATES, PORTRAIT_BELOW } from "./plates";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+/** How thick the breath on the glass is. */
+const MIST = 0.86;
 const WET: Weather = { rain: 1, moon: 0, tunnel: 0 };
 
 /**
@@ -26,8 +30,8 @@ export function TrainWindow({
 }: {
   words?: Writing;
   weather?: Weather;
-  /** Whether a finger can draw on the mist. */
-  draw?: boolean;
+  /** Whether a finger can draw on the mist. "pan": yes, but an up-and-down stroke still scrolls the page. */
+  draw?: boolean | "pan";
   /** In a box rather than filling the screen: always the photograph lying down. */
   framed?: boolean;
   /** Cabin lights down, 0 to 1. */
@@ -40,13 +44,18 @@ export function TrainWindow({
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
+  const rail = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  // Without the means to draw them, the photograph with the curtains in it.
+  const [cloth, setCloth] = useState(true);
 
   useLayoutEffect(() => {
     const el = root.current;
     const h = host.current;
     if (!el || !h) return;
     const detach = pane.attach(h, reduced);
+    const unhang = rail.current ? curtains.attach(rail.current) : null;
+    pane.onStep = (dt, speed, accel) => curtains.step(dt, speed, accel);
     const fit = () => {
       const { width: W, height: H } = el.getBoundingClientRect();
       if (!W || !H) return;
@@ -60,37 +69,47 @@ export function TrainWindow({
       el.style.setProperty("--gw", `${r.w}px`);
       el.style.setProperty("--gh", `${r.h}px`);
       pane.resize(r.w, r.h);
+      const size = p === PLATES.p ? "p" : "d";
+      curtains.fit(W, H, size, ox, oy, k);
+      el.style.setProperty("--cl", `${Math.max(0, ox + clothWidth(size, k))}px`);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    const id = requestAnimationFrame(() => setFailed(pane.failed));
+    const id = requestAnimationFrame(() => {
+      setFailed(pane.failed);
+      setCloth(!!unhang);
+    });
     return () => {
       cancelAnimationFrame(id);
       ro.disconnect();
+      unhang?.();
       detach();
     };
   }, [reduced, framed]);
 
-  // The pane is clear until you touch it: then your breath mists it, and a
-  // finger can draw. It dries by itself.
+  // The words are wiped into mist, and a finger can draw in it too. With
+  // nothing written the pane is clear until you touch it: then your breath
+  // mists it for a while.
+  const locale = useLocale();
+  const big = words?.big ?? "";
+  const small = words?.small ?? "";
   const dry = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [misted, setMisted] = useState(false);
   useEffect(() => {
     pane.setBreath(1);
-    pane.setFog(0);
+    pane.setFog(big ? MIST : 0);
     return () => {
       if (dry.current) clearTimeout(dry.current);
     };
-  }, []);
+  }, [big]);
+  useEffect(() => {
+    pane.write({ big, small }, locale);
+  }, [big, small, locale]);
   const breathe = () => {
-    setMisted(true);
-    pane.setFog(0.8);
+    if (big) return;
+    pane.setFog(MIST);
     if (dry.current) clearTimeout(dry.current);
-    dry.current = setTimeout(() => {
-      pane.setFog(0);
-      setMisted(false);
-    }, 9000);
+    dry.current = setTimeout(() => pane.setFog(0), 9000);
   };
   useEffect(() => pane.setWeather(weather), [weather]);
 
@@ -107,20 +126,23 @@ export function TrainWindow({
         className={`absolute left-[var(--gx)] top-[var(--gy)] -z-20 h-[var(--gh)] w-[var(--gw)] ${failed ? "bg-[linear-gradient(#111a2e,#2b2320)]" : ""}`}
       />
       <picture>
-        {!framed && <source media="(max-aspect-ratio: 4/5)" srcSet={`${BASE}/scene/seat_p.webp`} />}
+        {!framed && <source media="(max-aspect-ratio: 4/5)" srcSet={`${BASE}/scene/${cloth ? "bare" : "seat"}_p.webp`} />}
         <img
-          src={`${BASE}/scene/seat_d.webp`}
+          src={`${BASE}/scene/${cloth ? "bare" : "seat"}_d.webp`}
           alt=""
           fetchPriority="high"
           className={`pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover transition-[filter] duration-[2500ms] ${framed ? "object-[50%_55%]" : "object-[50%_0%] [@media(min-aspect-ratio:4/5)]:object-[50%_55%]"}`}
           style={{ filter: `brightness(${0.8 * (1 - dim)}) saturate(0.82)` }}
         />
       </picture>
+      <div ref={rail} className="pointer-events-none absolute inset-0 -z-10 transition-[filter] duration-[2500ms]" style={{ filter: `brightness(${0.8 * (1 - dim)}) saturate(0.82)` }} />
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(rgb(6_6_7/0.62),transparent_17%,transparent_58%,rgb(6_6_7/0.8))]" />
+      <Cloth side={0} />
+      <Cloth side={1} />
       {/* The glass itself: what is written on it, and room for a fingertip. */}
       <div
         className="absolute left-[var(--gx)] top-[var(--gy)] h-[var(--gh)] w-[var(--gw)] rounded-[calc(var(--gw)*0.13)]"
-        style={{ touchAction: draw ? "none" : undefined } as CSSProperties}
+        style={{ touchAction: draw === "pan" ? "pan-y" : draw ? "none" : undefined } as CSSProperties}
         role={label ? "img" : undefined}
         aria-label={label}
         onPointerDown={(e) => {
@@ -139,8 +161,8 @@ export function TrainWindow({
         onPointerUp={() => (at.current = null)}
         onPointerCancel={() => (at.current = null)}
       >
-        {words?.big && (
-          <div key={words.small} className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-[6%] pb-[4%] bg-[radial-gradient(60%_34%_at_50%_48%,rgb(6_8_10/0.5),transparent)] text-center text-[#fbf3e2] transition-opacity duration-1000 [text-shadow:0_0_calc(var(--gw)*0.05)_rgb(0_0_0/0.75)] ${misted ? "opacity-35" : ""}`} aria-hidden>
+        {failed && words?.big && (
+          <div key={words.small} className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-[6%] pb-[4%] bg-[radial-gradient(60%_34%_at_50%_48%,rgb(6_8_10/0.5),transparent)] text-center text-[#fbf3e2] transition-opacity duration-1000 [text-shadow:0_0_calc(var(--gw)*0.05)_rgb(0_0_0/0.75)] `} aria-hidden>
             <p
               className="animate-[lit_1400ms_var(--ease-glide)_200ms_both] whitespace-nowrap font-sign font-extralight leading-none tabular-nums"
               style={{ fontSize: `min(calc(var(--gw) * ${(0.86 / Math.max(1, setWidth(words.big))).toFixed(3)}), calc(var(--gh) * 0.3), calc(var(--gw) * 0.4))` }}
@@ -155,5 +177,32 @@ export function TrainWindow({
       </div>
       {children}
     </div>
+  );
+}
+
+/** Where a hand can reach a curtain: take hold and pull, or brush past it. Up and down still scrolls. */
+function Cloth({ side }: { side: 0 | 1 }) {
+  const from = useRef<number | null>(null);
+  const y = (e: React.PointerEvent) => e.clientY - e.currentTarget.parentElement!.getBoundingClientRect().top;
+  const letGo = () => {
+    from.current = null;
+    curtains.release();
+  };
+  return (
+    <div
+      aria-hidden
+      className={`absolute top-0 h-[60%] w-[calc(var(--cl)+10px)] cursor-grab touch-pan-y active:cursor-grabbing ${side ? "right-0" : "left-0"}`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        from.current = e.clientX;
+        curtains.hold(side, y(e), 0);
+      }}
+      onPointerMove={(e) => {
+        if (from.current !== null) curtains.hold(side, y(e), e.clientX - from.current);
+        else curtains.brush(side, y(e), e.movementX);
+      }}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
+    />
   );
 }

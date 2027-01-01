@@ -201,7 +201,7 @@ function Ride({ c }: { c: LandingCopy }) {
   return (
     <section ref={ref} className="relative h-[300vh] bg-night-950">
       <div className="sticky top-0 h-dvh overflow-hidden">
-        {near && <TrainWindow className="absolute inset-0" words={{ big, small: c.rideTask }} weather={VIEWS[step]} draw={false} label={c.rideTask} />}
+        {near && <TrainWindow className="absolute inset-0" words={{ big, small: c.rideTask }} weather={VIEWS[step]} draw="pan" label={c.rideTask} />}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-[linear-gradient(transparent,rgb(8_9_10/0.9))] px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-24 text-center">
           <h2 className="whitespace-pre-line text-[clamp(1.875rem,3.8vw,3rem)] font-extralight leading-[1.2] tracking-[-0.02em]">{c.rideTitle}</h2>
           <p className="mt-6 flex justify-center gap-7 text-[1.0625rem]">
